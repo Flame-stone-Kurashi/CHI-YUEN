@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>始源（2.5D 冷兵器時代沙盒原型）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1b1d1e;
+      color: #f4efe6;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      image-rendering: pixelated;
+    }
+    .hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .panel {
+      background: rgba(20, 22, 24, 0.72);
+      border: 1px solid rgba(255, 244, 220, 0.22);
+      backdrop-filter: blur(6px);
+      padding: 10px 14px;
+      border-radius: 12px;
+      pointer-events: auto;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .sub {
+      font-size: 12px;
+      color: #cfc6b4;
+    }
+    .time-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      background: rgba(255, 244, 220, 0.14);
+      color: #f4efe6;
+      border: 1px solid rgba(255, 244, 220, 0.28);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover, .btn.active {
+      background: rgba(242, 184, 92, 0.35);
+      border-color: #f2b85c;
+    }
+    .prompt {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 22, 24, 0.85);
+      border: 1px solid rgba(242, 184, 92, 0.65);
+      color: #ffe9be;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      display: none;
+      cursor: pointer;
+      z-index: 15;
+    }
+    .toast {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 26, 28, 0.92);
+      border: 1px solid rgba(255, 244, 220, 0.3);
+      color: #f8f2e6;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      max-width: 88vw;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .dpad {
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      display: grid;
+      grid-template-columns: repeat(3, 42px);
+      grid-template-rows: repeat(3, 42px);
+      gap: 4px;
+      z-index: 12;
+      opacity: 0.78;
+    }
+    .dpad button {
+      background: rgba(20, 22, 24, 0.65);
+      color: #f4efe6;
+      border: 1px solid rgba(255, 244, 220, 0.28);
+      border-radius: 10px;
+      font-size: 16px;
+      user-select: none;
+    }
+    .dpad button:active {
+      background: rgba(242, 184, 92, 0.4);
+    }
+    @media (min-width: 900px) {
+      .dpad { opacity: 0.45; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="panel">
+      <div class="title">始源 · 無名小村（2.5D 原型）</div>
+      <div class="sub">WASD / 方向鍵移動 · 行埋建築按 E 互動</div>
+    </div>
+    <div class="panel time-controls">
+      <span id="clockLabel" style="font-size:13px; font-weight:600; margin-right:4px;">09:00 朝早</span>
+      <button class="btn active" data-time="morning">朝早</button>
+      <button class="btn" data-time="dusk">黃昏</button>
+      <button class="btn" data-time="night">夜晚</button>
+    </div>
+  </div>
+
+  <div id="prompt" class="prompt">按 [E] 互動</div>
+  <div id="toast" class="toast"></div>
+
+  <div class="dpad">
+    <div></div><button data-dir="up">▲</button><div></div>
+    <button data-dir="left">◄</button><div></div><button data-dir="right">►</button>
+    <div></div><button data-dir="down">▼</button><div></div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const promptEl = document.getElementById('prompt');
+    const toastEl = document.getElementById('toast');
+    const clockLabel = document.getElementById('clockLabel');
+
+    let W = canvas.width = window.innerWidth;
+    let H = canvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    });
+
+    // 世界大小
+    const WORLD_W = 1600;
+    const WORLD_H = 1100;
+
+    // 時間模式
+    let timeMode = 'morning'; // morning | dusk | night
+    const timeLabels = {
+      morning: '09:00 朝早',
+      dusk: '17:30 黃昏',
+      night: '21:00 夜晚'
+    };
+
+    document.querySelectorAll('[data-time]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-time]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        timeMode = btn.dataset.time;
+        clockLabel.textContent = timeLabels[timeMode];
+      });
+    });
+
+    // 玩家
+    const player = {
+      x: 780,
+      y: 620,
+      r: 14,
+      speed: 210,
+      dir: 'down',
+      walkAnim: 0
+    };
+
+    // 鍵盤與虛擬掣
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.key.toLowerCase()] = true;
+      if (e.key.toLowerCase() === 'e' || e.key === ' ') triggerInteraction();
+    });
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+    const dpadState = { up: false, down: false, left: false, right: false };
+    document.querySelectorAll('.dpad button').forEach(btn => {
+      const dir = btn.dataset.dir;
+      const start = e => { e.preventDefault(); dpadState[dir] = true; };
+      const end = e => { e.preventDefault(); dpadState[dir] = false; };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', end);
+      btn.addEventListener('pointerleave', end);
+      btn.addEventListener('pointercancel', end);
+    });
+
+    // 農田區域（可行過）
+    const farms = [
+      { x: 180, y: 580, w: 280, h: 170 },
+      { x: 180, y: 790, w: 280, h: 150 }
+    ];
+
+    // 泥路
+    const roads = [
+      { x: 0, y: 520, w: WORLD_W, h: 76 },
+      { x: 740, y: 0, w: 80, h: WORLD_H }
+    ];
+
+    // 2.5D 物件（含碰撞盒與互動資訊）
+    const props = [
+      {
+        type: 'house', name: '自家農舍',
+        x: 520, y: 390, w: 180, h: 110, roofColor: '#8d5b3e', wallColor: '#d9ccb2',
+        msg: '呢度係你由 3 歲住到大嘅農舍。仲未到 18 歲，暫時只覺得一切都咁平靜。'
+      },
+      {
+        type: 'smithy', name: '無名鐵匠舖（你的細店）',
+        x: 920, y: 400, w: 200, h: 110, roofColor: '#56504b', wallColor: '#c2b6a3',
+        msg: '【庫存：0】未採購鐵料亦未親自打造，貨架仲係空嘅。遲啲可以喺度拼裝兵器外形！'
+      },
+      {
+        type: 'well', name: '村口古井',
+        x: 690, y: 690, w: 68, h: 52,
+        msg: '清涼嘅井水。呢個世界仲未有火槍，每日嘅生活就係日出而作、日入而息。'
+      },
+      {
+        type: 'lantern', name: '路邊燈籠',
+        x: 706, y: 495, w: 24, h: 24, light: true
+      },
+      {
+        type: 'lantern', name: '路邊燈籠',
+        x: 840, y: 495, w: 24, h: 24, light: true
+      },
+      {
+        type: 'lantern', name: '舖前火燈',
+        x: 900, y: 505, w: 24, h: 24, light: true
+      },
+      { type: 'tree', x: 240, y: 380, w: 46, h: 32 },
+      { type: 'tree', x: 360, y: 330, w: 46, h: 32 },
+      { type: 'tree', x: 1220, y: 360, w: 46, h: 32 },
+      { type: 'tree', x: 1320, y: 460, w: 46, h: 32 },
+      { type: 'tree', x: 1080, y: 740, w: 46, h: 32 },
+      { type: 'tree', x: 1240, y: 800, w: 46, h: 32 },
+      { type: 'tree', x: 520, y: 830, w: 46, h: 32 },
+      { type: 'tree', x: 930, y: 880, w: 46, h: 32 }
+    ];
+
+    let activeInteractable = null;
+    let toastTimer = null;
+
+    function showToast(text) {
+      toastEl.textContent = text;
+      toastEl.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.style.opacity = '0', 3800);
+    }
+
+    function triggerInteraction() {
+      if (activeInteractable && activeInteractable.msg) {
+        showToast(activeInteractable.msg);
+      }
+    }
+    promptEl.addEventListener('click', triggerInteraction);
+
+    function collides(nx, ny, r) {
+      if (nx < r || ny < r || nx > WORLD_W - r || ny > WORLD_H - r) return true;
+      for (const p of props) {
+        if (p.type === 'lantern') continue;
+        const left = p.x;
+        const right = p.x + p.w;
+        const top = p.y + (p.type === 'tree' ? 0 : 32);
+        const bottom = p.y + p.h;
+        if (nx + r > left && nx - r < right && ny + r > top && ny - r < bottom) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function update(dt) {
+      let dx = 0, dy = 0;
+      if (keys['w'] || keys['arrowup'] || dpadState.up) dy -= 1;
+      if (keys['s'] || keys['arrowdown'] || dpadState.down) dy += 1;
+      if (keys['a'] || keys['arrowleft'] || dpadState.left) dx -= 1;
+      if (keys['d'] || keys['arrowright'] || dpadState.right) dx += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+        const nx = player.x + dx * player.speed * dt;
+        const ny = player.y + dy * player.speed * dt;
+        if (!collides(nx, player.y, player.r)) player.x = nx;
+        if (!collides(player.x, ny, player.r)) player.y = ny;
+
+        if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left';
+        else player.dir = dy > 0 ? 'down' : 'up';
+        player.walkAnim += dt * 10;
+      } else {
+        player.walkAnim = 0;
+      }
+
+      // 偵測附近可互動建築
+      activeInteractable = null;
+      let minDist = 95;
+      for (const p of props) {
+        if (!p.msg) continue;
+        const cx = p.x + p.w / 2;
+        const cy = p.y + p.h;
+        const d = Math.hypot(player.x - cx, player.y - cy);
+        if (d < minDist) {
+          minDist = d;
+          activeInteractable = p;
+        }
+      }
+
+      if (activeInteractable) {
+        promptEl.style.display = 'block';
+        promptEl.textContent = `按 [E] 查看：${activeInteractable.name}`;
+      } else {
+        promptEl.style.display = 'none';
+      }
+    }
+
+    function drawHouse(p) {
+      const { x, y, w, h, roofColor, wallColor } = p;
+      // 陰影
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(x + 8, y + h - 8, w, 18);
+      // 牆身
+      ctx.fillStyle = wallColor;
+      ctx.fillRect(x, y, w, h);
+      // 木樑
+      ctx.fillStyle = '#5c402d';
+      ctx.fillRect(x, y, 8, h);
+      ctx.fillRect(x + w - 8, y, 8, h);
+      ctx.fillRect(x, y + h - 8, w, 8);
+      // 門
+      ctx.fillStyle = '#6b472d';
+      ctx.fillRect(x + w / 2 - 20, y + h - 52, 40, 52);
+      // 窗（夜晚著燈）
+      const winColor = timeMode === 'morning' ? '#6c8ea4' : '#ffcf6b';
+      ctx.fillStyle = winColor;
+      ctx.fillRect(x + 26, y + 48, 28, 24);
+      ctx.fillRect(x + w - 54, y + 48, 28, 24);
+      // 2.5D 斜屋頂
+      ctx.fillStyle = roofColor;
+      ctx.beginPath();
+      ctx.moveTo(x - 18, y + 18);
+      ctx.lineTo(x + 22, y - 56);
+      ctx.lineTo(x + w - 22, y - 56);
+      ctx.lineTo(x + w + 18, y + 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      ctx.fillRect(x + 22, y - 56, w - 44, 6);
+
+      // 鐵匠舖特別加火爐
+      if (p.type === 'smithy') {
+        ctx.fillStyle = '#3c3632';
+        ctx.fillRect(x - 42, y + h - 46, 36, 46);
+        const flicker = Math.sin(performance.now() * 0.015) * 4;
+        ctx.fillStyle = '#ff7b24';
+        ctx.beginPath();
+        ctx.arc(x - 24, y + h - 22, 10 + flicker * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(x - 24, y + h - 22, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawTree(p) {
+      const cx = p.x + p.w / 2;
+      const by = p.y + p.h;
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(cx, by, 34, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 樹幹
+      ctx.fillStyle = '#6c492c';
+      ctx.fillRect(cx - 10, by - 46, 20, 48);
+      // 樹冠（多層 2.5D 質感）
+      ctx.fillStyle = '#3c6e3b';
+      ctx.beginPath(); ctx.arc(cx, by - 66, 40, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4e8a45';
+      ctx.beginPath(); ctx.arc(cx - 14, by - 76, 28, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 16, by - 72, 26, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawWell(p) {
+      const cx = p.x + p.w / 2;
+      const cy = p.y + p.h / 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(cx, p.y + p.h, 36, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8b8d8e';
+      ctx.fillRect(p.x + 4, p.y + 10, p.w - 8, p.h - 10);
+      ctx.fillStyle = '#466c7e';
+      ctx.beginPath(); ctx.ellipse(cx, p.y + 10, 28, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#684c35';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(p.x + 12, p.y - 36, p.w - 24, 48);
+      ctx.fillStyle = '#734b32';
+      ctx.fillRect(p.x + 2, p.y - 44, p.w - 4, 14);
+    }
+
+    function drawLantern(p) {
+      const cx = p.x + 12;
+      const by = p.y + 24;
+      ctx.fillStyle = '#4e3928';
+      ctx.fillRect(cx - 3, by - 46, 6, 46);
+      ctx.fillStyle = timeMode === 'morning' ? '#e8dcc0' : '#ffcf5c';
+      ctx.fillRect(cx - 7, by - 58, 14, 16);
+    }
+
+    function drawPlayer() {
+      const bob = Math.abs(Math.sin(player.walkAnim)) * 4;
+      const { x, y } = player;
+      // 腳底陰影
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath(); ctx.ellipse(x, y, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // 身體（布衣農民造型）
+      ctx.fillStyle = '#4a6b82';
+      ctx.fillRect(x - 10, y - 34 - bob, 20, 26);
+      // 頭
+      ctx.fillStyle = '#f2cfb3';
+      ctx.beginPath(); ctx.arc(x, y - 44 - bob, 11, 0, Math.PI * 2); ctx.fill();
+      // 頭髮
+      ctx.fillStyle = '#2d241e';
+      ctx.beginPath(); ctx.arc(x, y - 47 - bob, 11, Math.PI, Math.PI * 2); ctx.fill();
+      // 腳
+      const leg = Math.sin(player.walkAnim) * 5;
+      ctx.fillStyle = '#332a24';
+      ctx.fillRect(x - 8, y - 10 + leg * 0.5, 6, 10);
+      ctx.fillRect(x + 2, y - 10 - leg * 0.5, 6, 10);
+    }
+
+    function draw() {
+      // 鏡頭跟隨玩家
+      const camX = Math.max(0, Math.min(WORLD_W - W, player.x - W / 2));
+      const camY = Math.max(0, Math.min(WORLD_H - H, player.y - H / 2));
+
+      ctx.save();
+      ctx.translate(-camX, -camY);
+
+      // 草地底色
+      ctx.fillStyle = '#739557';
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // 泥路
+      ctx.fillStyle = '#b99f77';
+      roads.forEach(r => ctx.fillRect(r.x, r.y, r.w, r.h));
+
+      // 農田
+      farms.forEach(f => {
+        ctx.fillStyle = '#6f5134';
+        ctx.fillRect(f.x, f.y, f.w, f.h);
+        ctx.fillStyle = '#5a7a3e';
+        for (let row = 16; row < f.h - 10; row += 26) {
+          ctx.fillRect(f.x + 14, f.y + row, f.w - 28, 12);
+        }
+      });
+
+      // 2.5D Y軸深度排序繪製
+      const renderList = [
+        ...props.map(p => ({ kind: p.type, sortY: p.y + p.h, data: p })),
+        { kind: 'player', sortY: player.y, data: player }
+      ];
+      renderList.sort((a, b) => a.sortY - b.sortY);
+
+      for (const item of renderList) {
+        if (item.kind === 'house' || item.kind === 'smithy') drawHouse(item.data);
+        else if (item.kind === 'tree') drawTree(item.data);
+        else if (item.kind === 'well') drawWell(item.data);
+        else if (item.kind === 'lantern') drawLantern(item.data);
+        else if (item.kind === 'player') drawPlayer();
+      }
+
+      // 夜晚光暈（燈籠＋鐵匠火爐）
+      if (timeMode !== 'morning') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const glowAlpha = timeMode === 'night' ? 0.28 : 0.14;
+        for (const p of props) {
+          if (p.light) {
+            const gx = p.x + 12;
+            const gy = p.y - 26;
+            const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 110);
+            g.addColorStop(0, `rgba(255, 204, 102, ${glowAlpha})`);
+            g.addColorStop(1, 'rgba(255, 204, 102, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(gx, gy, 110, 0, Math.PI * 2); ctx.fill();
+          }
+          if (p.type === 'smithy') {
+            const gx = p.x - 24;
+            const gy = p.y + p.h - 22;
+            const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 95);
+            g.addColorStop(0, `rgba(255, 130, 50, ${glowAlpha})`);
+            g.addColorStop(1, 'rgba(255, 130, 50, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(gx, gy, 95, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // 日夜整體濾鏡
+      if (timeMode === 'dusk') {
+        ctx.fillStyle = 'rgba(220, 120, 50, 0.22)';
+        ctx.fillRect(0, 0, W, H);
+      } else if (timeMode === 'night') {
+        ctx.fillStyle = 'rgba(14, 22, 46, 0.56)';
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
