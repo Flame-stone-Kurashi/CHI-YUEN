@@ -3,17 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>始源（2.5D 冷兵器時代沙盒原型）</title>
+  <title>始源 v0.2（45度等角 2.5D 沙盒原型）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #1b1d1e;
+      background: #14171a;
       color: #f4efe6;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
       overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: center;
       height: 100vh;
       touch-action: none;
     }
@@ -21,21 +18,22 @@
       display: block;
       width: 100vw;
       height: 100vh;
-      image-rendering: pixelated;
     }
     .hud {
       position: fixed;
-      top: 16px;
-      left: 16px;
-      right: 16px;
+      top: 14px;
+      left: 14px;
+      right: 14px;
       display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
       justify-content: space-between;
       align-items: flex-start;
       pointer-events: none;
       z-index: 10;
     }
     .panel {
-      background: rgba(20, 22, 24, 0.72);
+      background: rgba(18, 21, 24, 0.78);
       border: 1px solid rgba(255, 244, 220, 0.22);
       backdrop-filter: blur(6px);
       padding: 10px 14px;
@@ -46,7 +44,7 @@
       font-size: 15px;
       font-weight: 600;
       letter-spacing: 0.5px;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .sub {
       font-size: 12px;
@@ -55,7 +53,8 @@
     .time-controls {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .btn {
       background: rgba(255, 244, 220, 0.14);
@@ -75,8 +74,8 @@
       bottom: 26px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(20, 22, 24, 0.85);
-      border: 1px solid rgba(242, 184, 92, 0.65);
+      background: rgba(18, 21, 24, 0.88);
+      border: 1px solid rgba(242, 184, 92, 0.7);
       color: #ffe9be;
       padding: 10px 18px;
       border-radius: 999px;
@@ -84,19 +83,20 @@
       display: none;
       cursor: pointer;
       z-index: 15;
+      white-space: nowrap;
     }
     .toast {
       position: fixed;
       bottom: 78px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(24, 26, 28, 0.92);
-      border: 1px solid rgba(255, 244, 220, 0.3);
+      background: rgba(22, 25, 28, 0.94);
+      border: 1px solid rgba(255, 244, 220, 0.32);
       color: #f8f2e6;
       padding: 10px 18px;
       border-radius: 12px;
       font-size: 13px;
-      max-width: 88vw;
+      max-width: 90vw;
       text-align: center;
       opacity: 0;
       transition: opacity 0.25s ease;
@@ -105,28 +105,28 @@
     }
     .dpad {
       position: fixed;
-      bottom: 22px;
-      left: 22px;
+      bottom: 20px;
+      left: 20px;
       display: grid;
-      grid-template-columns: repeat(3, 42px);
-      grid-template-rows: repeat(3, 42px);
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
       gap: 4px;
       z-index: 12;
-      opacity: 0.78;
+      opacity: 0.82;
     }
     .dpad button {
-      background: rgba(20, 22, 24, 0.65);
+      background: rgba(18, 21, 24, 0.72);
       color: #f4efe6;
       border: 1px solid rgba(255, 244, 220, 0.28);
       border-radius: 10px;
-      font-size: 16px;
+      font-size: 15px;
       user-select: none;
     }
     .dpad button:active {
-      background: rgba(242, 184, 92, 0.4);
+      background: rgba(242, 184, 92, 0.42);
     }
     @media (min-width: 900px) {
-      .dpad { opacity: 0.45; }
+      .dpad { opacity: 0.52; }
     }
   </style>
 </head>
@@ -135,8 +135,8 @@
 
   <div class="hud">
     <div class="panel">
-      <div class="title">始源 · 無名小村（2.5D 原型）</div>
-      <div class="sub">WASD / 方向鍵移動 · 行埋建築按 E 互動</div>
+      <div class="title">始源 v0.2 · 無名小村（45度等角）</div>
+      <div class="sub">WASD / 方向鍵沿 45° 移動 · 行埋建築按 E 或點提示</div>
     </div>
     <div class="panel time-controls">
       <span id="clockLabel" style="font-size:13px; font-weight:600; margin-right:4px;">09:00 朝早</span>
@@ -169,18 +169,78 @@
       H = canvas.height = window.innerHeight;
     });
 
-    // 世界大小
-    const WORLD_W = 1600;
-    const WORLD_H = 1100;
+    // 等角格仔設定（世界座標以格為單位，支援小數平滑移動）
+    const GRID_SIZE = 28;
+    const TILE_W = 68;
+    const TILE_H = 34;
+
+    // 0: 草地, 1: 泥路, 2: 農田, 3: 阻擋（屋/井/樹）
+    const mapGrid = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(0));
+
+    // 十字泥路
+    for (let i = 0; i < GRID_SIZE; i++) {
+      mapGrid[13][i] = 1;
+      mapGrid[14][i] = 1;
+      mapGrid[i][13] = 1;
+      mapGrid[i][14] = 1;
+    }
+
+    // 農田區
+    for (let gy = 16; gy <= 23; gy++) {
+      for (let gx = 4; gx <= 10; gx++) {
+        if (gy !== 19) mapGrid[gy][gx] = 2;
+      }
+    }
+
+    // 建築與物件（gx, gy 為世界格仔座標）
+    const props = [
+      {
+        type: 'house', name: '自家農舍',
+        gx: 8, gy: 7, gw: 4, gh: 3,
+        roofColor: '#8d5b3e', wallColor: '#dfd3bc',
+        msg: '呢度係你由 3 歲住到大嘅農舍。45 度視角望落去，屋頂同瓦片更有層次。'
+      },
+      {
+        type: 'smithy', name: '無名鐵匠舖（你的細店）',
+        gx: 16, gy: 7, gw: 5, gh: 3,
+        roofColor: '#56504b', wallColor: '#c9bdb0',
+        msg: '【庫存：0】未採購鐵料亦未親自打造，貨架仲係空嘅。遲啲可以喺度拼裝兵器外形！'
+      },
+      {
+        type: 'well', name: '村口古井',
+        gx: 11, gy: 16, gw: 2, gh: 2,
+        msg: '清涼嘅井水。呢個世界仲未有火槍，每日嘅生活就係日出而作、日入而息。'
+      },
+      { type: 'lantern', name: '路邊燈籠', gx: 12.6, gy: 12.6, gw: 0.4, gh: 0.4, light: true },
+      { type: 'lantern', name: '路邊燈籠', gx: 15.6, gy: 12.6, gw: 0.4, gh: 0.4, light: true },
+      { type: 'lantern', name: '舖前火燈', gx: 15.6, gy: 10.2, gw: 0.4, gh: 0.4, light: true },
+      { type: 'tree', gx: 4, gy: 5, gw: 1, gh: 1 },
+      { type: 'tree', gx: 6, gy: 3, gw: 1, gh: 1 },
+      { type: 'tree', gx: 22, gy: 6, gw: 1, gh: 1 },
+      { type: 'tree', gx: 24, gy: 9, gw: 1, gh: 1 },
+      { type: 'tree', gx: 20, gy: 18, gw: 1, gh: 1 },
+      { type: 'tree', gx: 23, gy: 21, gw: 1, gh: 1 },
+      { type: 'tree', gx: 15, gy: 21, gw: 1, gh: 1 },
+      { type: 'tree', gx: 7, gy: 24, gw: 1, gh: 1 }
+    ];
+
+    // 標記阻擋格
+    for (const p of props) {
+      if (p.type === 'lantern') continue;
+      for (let y = Math.floor(p.gy); y < Math.ceil(p.gy + p.gh); y++) {
+        for (let x = Math.floor(p.gx); x < Math.ceil(p.gx + p.gw); x++) {
+          if (mapGrid[y] && mapGrid[y][x] !== undefined) mapGrid[y][x] = 3;
+        }
+      }
+    }
 
     // 時間模式
-    let timeMode = 'morning'; // morning | dusk | night
+    let timeMode = 'morning';
     const timeLabels = {
       morning: '09:00 朝早',
       dusk: '17:30 黃昏',
       night: '21:00 夜晚'
     };
-
     document.querySelectorAll('[data-time]').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('[data-time]').forEach(b => b.classList.remove('active'));
@@ -190,17 +250,23 @@
       });
     });
 
-    // 玩家
+    // 玩家（世界格仔座標）
     const player = {
-      x: 780,
-      y: 620,
-      r: 14,
-      speed: 210,
-      dir: 'down',
+      gx: 13.5,
+      gy: 14.5,
+      speed: 5.2,
       walkAnim: 0
     };
 
-    // 鍵盤與虛擬掣
+    // 45度等角座標轉換（世界格 -> 螢幕未平移座標）
+    function gridToIso(gx, gy) {
+      return {
+        x: (gx - gy) * (TILE_W / 2),
+        y: (gx + gy) * (TILE_H / 2)
+      };
+    }
+
+    // 輸入控制
     const keys = {};
     window.addEventListener('keydown', e => {
       keys[e.key.toLowerCase()] = true;
@@ -219,57 +285,6 @@
       btn.addEventListener('pointercancel', end);
     });
 
-    // 農田區域（可行過）
-    const farms = [
-      { x: 180, y: 580, w: 280, h: 170 },
-      { x: 180, y: 790, w: 280, h: 150 }
-    ];
-
-    // 泥路
-    const roads = [
-      { x: 0, y: 520, w: WORLD_W, h: 76 },
-      { x: 740, y: 0, w: 80, h: WORLD_H }
-    ];
-
-    // 2.5D 物件（含碰撞盒與互動資訊）
-    const props = [
-      {
-        type: 'house', name: '自家農舍',
-        x: 520, y: 390, w: 180, h: 110, roofColor: '#8d5b3e', wallColor: '#d9ccb2',
-        msg: '呢度係你由 3 歲住到大嘅農舍。仲未到 18 歲，暫時只覺得一切都咁平靜。'
-      },
-      {
-        type: 'smithy', name: '無名鐵匠舖（你的細店）',
-        x: 920, y: 400, w: 200, h: 110, roofColor: '#56504b', wallColor: '#c2b6a3',
-        msg: '【庫存：0】未採購鐵料亦未親自打造，貨架仲係空嘅。遲啲可以喺度拼裝兵器外形！'
-      },
-      {
-        type: 'well', name: '村口古井',
-        x: 690, y: 690, w: 68, h: 52,
-        msg: '清涼嘅井水。呢個世界仲未有火槍，每日嘅生活就係日出而作、日入而息。'
-      },
-      {
-        type: 'lantern', name: '路邊燈籠',
-        x: 706, y: 495, w: 24, h: 24, light: true
-      },
-      {
-        type: 'lantern', name: '路邊燈籠',
-        x: 840, y: 495, w: 24, h: 24, light: true
-      },
-      {
-        type: 'lantern', name: '舖前火燈',
-        x: 900, y: 505, w: 24, h: 24, light: true
-      },
-      { type: 'tree', x: 240, y: 380, w: 46, h: 32 },
-      { type: 'tree', x: 360, y: 330, w: 46, h: 32 },
-      { type: 'tree', x: 1220, y: 360, w: 46, h: 32 },
-      { type: 'tree', x: 1320, y: 460, w: 46, h: 32 },
-      { type: 'tree', x: 1080, y: 740, w: 46, h: 32 },
-      { type: 'tree', x: 1240, y: 800, w: 46, h: 32 },
-      { type: 'tree', x: 520, y: 830, w: 46, h: 32 },
-      { type: 'tree', x: 930, y: 880, w: 46, h: 32 }
-    ];
-
     let activeInteractable = null;
     let toastTimer = null;
 
@@ -277,7 +292,7 @@
       toastEl.textContent = text;
       toastEl.style.opacity = '1';
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.style.opacity = '0', 3800);
+      toastTimer = setTimeout(() => toastEl.style.opacity = '0', 4000);
     }
 
     function triggerInteraction() {
@@ -287,54 +302,56 @@
     }
     promptEl.addEventListener('click', triggerInteraction);
 
-    function collides(nx, ny, r) {
-      if (nx < r || ny < r || nx > WORLD_W - r || ny > WORLD_H - r) return true;
-      for (const p of props) {
-        if (p.type === 'lantern') continue;
-        const left = p.x;
-        const right = p.x + p.w;
-        const top = p.y + (p.type === 'tree' ? 0 : 32);
-        const bottom = p.y + p.h;
-        if (nx + r > left && nx - r < right && ny + r > top && ny - r < bottom) {
-          return true;
-        }
+    function isBlocked(gx, gy) {
+      const margin = 0.28;
+      const pts = [
+        [gx - margin, gy - margin],
+        [gx + margin, gy - margin],
+        [gx - margin, gy + margin],
+        [gx + margin, gy + margin]
+      ];
+      for (const [px, py] of pts) {
+        const ix = Math.floor(px);
+        const iy = Math.floor(py);
+        if (ix < 1 || iy < 1 || ix >= GRID_SIZE - 1 || iy >= GRID_SIZE - 1) return true;
+        if (mapGrid[iy][ix] === 3) return true;
       }
       return false;
     }
 
     function update(dt) {
-      let dx = 0, dy = 0;
-      if (keys['w'] || keys['arrowup'] || dpadState.up) dy -= 1;
-      if (keys['s'] || keys['arrowdown'] || dpadState.down) dy += 1;
-      if (keys['a'] || keys['arrowleft'] || dpadState.left) dx -= 1;
-      if (keys['d'] || keys['arrowright'] || dpadState.right) dx += 1;
+      // 螢幕方向轉成 45 度等角世界向量，手感最直覺
+      let sx = 0, sy = 0;
+      if (keys['w'] || keys['arrowup'] || dpadState.up) sy -= 1;
+      if (keys['s'] || keys['arrowdown'] || dpadState.down) sy += 1;
+      if (keys['a'] || keys['arrowleft'] || dpadState.left) sx -= 1;
+      if (keys['d'] || keys['arrowright'] || dpadState.right) sx += 1;
 
-      if (dx !== 0 || dy !== 0) {
-        const len = Math.hypot(dx, dy);
-        dx /= len;
-        dy /= len;
-        const nx = player.x + dx * player.speed * dt;
-        const ny = player.y + dy * player.speed * dt;
-        if (!collides(nx, player.y, player.r)) player.x = nx;
-        if (!collides(player.x, ny, player.r)) player.y = ny;
+      if (sx !== 0 || sy !== 0) {
+        const len = Math.hypot(sx, sy);
+        sx /= len; sy /= len;
+        const dgx = (sx + sy) * player.speed * dt;
+        const dgy = (sy - sx) * player.speed * dt;
 
-        if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left';
-        else player.dir = dy > 0 ? 'down' : 'up';
-        player.walkAnim += dt * 10;
+        const nx = player.gx + dgx;
+        const ny = player.gy + dgy;
+        if (!isBlocked(nx, player.gy)) player.gx = nx;
+        if (!isBlocked(player.gx, ny)) player.gy = ny;
+        player.walkAnim += dt * 11;
       } else {
         player.walkAnim = 0;
       }
 
       // 偵測附近可互動建築
       activeInteractable = null;
-      let minDist = 95;
+      let bestDist = 3.1;
       for (const p of props) {
         if (!p.msg) continue;
-        const cx = p.x + p.w / 2;
-        const cy = p.y + p.h;
-        const d = Math.hypot(player.x - cx, player.y - cy);
-        if (d < minDist) {
-          minDist = d;
+        const cx = p.gx + p.gw / 2;
+        const cy = p.gy + p.gh / 2;
+        const d = Math.hypot(player.gx - cx, player.gy - cy);
+        if (d < bestDist) {
+          bestDist = d;
           activeInteractable = p;
         }
       }
@@ -347,192 +364,183 @@
       }
     }
 
-    function drawHouse(p) {
-      const { x, y, w, h, roofColor, wallColor } = p;
-      // 陰影
+    function drawDiamondTile(gx, gy, fill, stroke) {
+      const p = gridToIso(gx, gy);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
+      ctx.lineTo(p.x, p.y + TILE_H);
+      ctx.lineTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+    }
+
+    function drawIsoBuilding(p) {
+      const top = gridToIso(p.gx, p.gy);
+      const right = gridToIso(p.gx + p.gw, p.gy);
+      const bottom = gridToIso(p.gx + p.gw, p.gy + p.gh);
+      const left = gridToIso(p.gx, p.gy + p.gh);
+      const h = p.type === 'well' ? 24 : 52;
+
+      // 左牆
+      ctx.beginPath();
+      ctx.moveTo(left.x, left.y);
+      ctx.lineTo(bottom.x, bottom.y);
+      ctx.lineTo(bottom.x, bottom.y - h);
+      ctx.lineTo(left.x, left.y - h);
+      ctx.closePath();
+      ctx.fillStyle = p.wallColor || '#8b8d8e';
+      ctx.fill();
+
+      // 右牆（稍暗做立體光影）
+      ctx.beginPath();
+      ctx.moveTo(bottom.x, bottom.y);
+      ctx.lineTo(right.x, right.y);
+      ctx.lineTo(right.x, right.y - h);
+      ctx.lineTo(bottom.x, bottom.y - h);
+      ctx.closePath();
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.fillRect(x + 8, y + h - 8, w, 18);
-      // 牆身
-      ctx.fillStyle = wallColor;
-      ctx.fillRect(x, y, w, h);
-      // 木樑
-      ctx.fillStyle = '#5c402d';
-      ctx.fillRect(x, y, 8, h);
-      ctx.fillRect(x + w - 8, y, 8, h);
-      ctx.fillRect(x, y + h - 8, w, 8);
-      // 門
-      ctx.fillStyle = '#6b472d';
-      ctx.fillRect(x + w / 2 - 20, y + h - 52, 40, 52);
-      // 窗（夜晚著燈）
+      ctx.fill();
+      ctx.fillStyle = p.wallColor || '#8b8d8e';
+      ctx.globalAlpha = 0.82;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      if (p.type === 'well') {
+        ctx.beginPath();
+        ctx.moveTo(top.x, top.y - h);
+        ctx.lineTo(right.x, right.y - h);
+        ctx.lineTo(bottom.x, bottom.y - h);
+        ctx.lineTo(left.x, left.y - h);
+        ctx.closePath();
+        ctx.fillStyle = '#43697a';
+        ctx.fill();
+        return;
+      }
+
+      // 45度斜屋頂（凸起脊線）
+      const ridgeLift = 26;
+      const midTop = { x: (top.x + right.x) / 2, y: (top.y + right.y) / 2 - h - ridgeLift };
+      const midBot = { x: (left.x + bottom.x) / 2, y: (left.y + bottom.y) / 2 - h - ridgeLift };
+
+      ctx.beginPath();
+      ctx.moveTo(left.x - 4, left.y - h + 2);
+      ctx.lineTo(top.x, top.y - h - 2);
+      ctx.lineTo(right.x + 4, right.y - h + 2);
+      ctx.lineTo(midTop.x, midTop.y);
+      ctx.lineTo(midBot.x, midBot.y);
+      ctx.closePath();
+      ctx.fillStyle = p.roofColor;
+      ctx.fill();
+
+      // 窗戶（夜晚著燈）
       const winColor = timeMode === 'morning' ? '#6c8ea4' : '#ffcf6b';
       ctx.fillStyle = winColor;
-      ctx.fillRect(x + 26, y + 48, 28, 24);
-      ctx.fillRect(x + w - 54, y + 48, 28, 24);
-      // 2.5D 斜屋頂
-      ctx.fillStyle = roofColor;
-      ctx.beginPath();
-      ctx.moveTo(x - 18, y + 18);
-      ctx.lineTo(x + 22, y - 56);
-      ctx.lineTo(x + w - 22, y - 56);
-      ctx.lineTo(x + w + 18, y + 18);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.1)';
-      ctx.fillRect(x + 22, y - 56, w - 44, 6);
+      ctx.fillRect(left.x + (bottom.x - left.x) * 0.35, left.y - h * 0.55, 10, 12);
+      ctx.fillRect(bottom.x + (right.x - bottom.x) * 0.35, bottom.y - h * 0.55, 10, 12);
 
-      // 鐵匠舖特別加火爐
+      // 鐵匠舖火爐火光
       if (p.type === 'smithy') {
-        ctx.fillStyle = '#3c3632';
-        ctx.fillRect(x - 42, y + h - 46, 36, 46);
-        const flicker = Math.sin(performance.now() * 0.015) * 4;
+        const flicker = Math.sin(performance.now() * 0.015) * 2.5;
         ctx.fillStyle = '#ff7b24';
         ctx.beginPath();
-        ctx.arc(x - 24, y + h - 22, 10 + flicker * 0.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffe066';
-        ctx.beginPath();
-        ctx.arc(x - 24, y + h - 22, 5, 0, Math.PI * 2);
+        ctx.arc(left.x - 10, left.y - 10, 7 + flicker * 0.25, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    function drawTree(p) {
-      const cx = p.x + p.w / 2;
-      const by = p.y + p.h;
-      ctx.fillStyle = 'rgba(0,0,0,0.2)';
-      ctx.beginPath();
-      ctx.ellipse(cx, by, 34, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // 樹幹
-      ctx.fillStyle = '#6c492c';
-      ctx.fillRect(cx - 10, by - 46, 20, 48);
-      // 樹冠（多層 2.5D 質感）
-      ctx.fillStyle = '#3c6e3b';
-      ctx.beginPath(); ctx.arc(cx, by - 66, 40, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#4e8a45';
-      ctx.beginPath(); ctx.arc(cx - 14, by - 76, 28, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(cx + 16, by - 72, 26, 0, Math.PI * 2); ctx.fill();
-    }
-
-    function drawWell(p) {
-      const cx = p.x + p.w / 2;
-      const cy = p.y + p.h / 2;
+    function drawIsoTree(p) {
+      const base = gridToIso(p.gx + 0.5, p.gy + 0.5);
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.beginPath(); ctx.ellipse(cx, p.y + p.h, 36, 14, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#8b8d8e';
-      ctx.fillRect(p.x + 4, p.y + 10, p.w - 8, p.h - 10);
-      ctx.fillStyle = '#466c7e';
-      ctx.beginPath(); ctx.ellipse(cx, p.y + 10, 28, 12, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#684c35';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(p.x + 12, p.y - 36, p.w - 24, 48);
-      ctx.fillStyle = '#734b32';
-      ctx.fillRect(p.x + 2, p.y - 44, p.w - 4, 14);
+      ctx.beginPath(); ctx.ellipse(base.x, base.y + 4, 16, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#6c492c';
+      ctx.fillRect(base.x - 4, base.y - 26, 8, 28);
+      ctx.fillStyle = '#3c6e3b';
+      ctx.beginPath(); ctx.arc(base.x, base.y - 38, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#539148';
+      ctx.beginPath(); ctx.arc(base.x - 6, base.y - 44, 13, 0, Math.PI * 2); ctx.fill();
     }
 
-    function drawLantern(p) {
-      const cx = p.x + 12;
-      const by = p.y + 24;
+    function drawIsoLantern(p) {
+      const base = gridToIso(p.gx, p.gy);
       ctx.fillStyle = '#4e3928';
-      ctx.fillRect(cx - 3, by - 46, 6, 46);
+      ctx.fillRect(base.x - 2, base.y - 26, 4, 26);
       ctx.fillStyle = timeMode === 'morning' ? '#e8dcc0' : '#ffcf5c';
-      ctx.fillRect(cx - 7, by - 58, 14, 16);
+      ctx.fillRect(base.x - 5, base.y - 35, 10, 11);
     }
 
-    function drawPlayer() {
-      const bob = Math.abs(Math.sin(player.walkAnim)) * 4;
-      const { x, y } = player;
-      // 腳底陰影
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.beginPath(); ctx.ellipse(x, y, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
-      // 身體（布衣農民造型）
+    function drawIsoPlayer() {
+      const pos = gridToIso(player.gx, player.gy);
+      const bob = Math.abs(Math.sin(player.walkAnim)) * 3.5;
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.beginPath(); ctx.ellipse(pos.x, pos.y + 3, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#4a6b82';
-      ctx.fillRect(x - 10, y - 34 - bob, 20, 26);
-      // 頭
+      ctx.fillRect(pos.x - 8, pos.y - 24 - bob, 16, 20);
       ctx.fillStyle = '#f2cfb3';
-      ctx.beginPath(); ctx.arc(x, y - 44 - bob, 11, 0, Math.PI * 2); ctx.fill();
-      // 頭髮
+      ctx.beginPath(); ctx.arc(pos.x, pos.y - 32 - bob, 8.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#2d241e';
-      ctx.beginPath(); ctx.arc(x, y - 47 - bob, 11, Math.PI, Math.PI * 2); ctx.fill();
-      // 腳
-      const leg = Math.sin(player.walkAnim) * 5;
-      ctx.fillStyle = '#332a24';
-      ctx.fillRect(x - 8, y - 10 + leg * 0.5, 6, 10);
-      ctx.fillRect(x + 2, y - 10 - leg * 0.5, 6, 10);
+      ctx.beginPath(); ctx.arc(pos.x, pos.y - 34 - bob, 8.5, Math.PI, Math.PI * 2); ctx.fill();
     }
 
     function draw() {
-      // 鏡頭跟隨玩家
-      const camX = Math.max(0, Math.min(WORLD_W - W, player.x - W / 2));
-      const camY = Math.max(0, Math.min(WORLD_H - H, player.y - H / 2));
+      const pScreen = gridToIso(player.gx, player.gy);
+      const camX = pScreen.x - W / 2;
+      const camY = pScreen.y - H / 2;
 
+      ctx.clearRect(0, 0, W, H);
       ctx.save();
       ctx.translate(-camX, -camY);
 
-      // 草地底色
-      ctx.fillStyle = '#739557';
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-      // 泥路
-      ctx.fillStyle = '#b99f77';
-      roads.forEach(r => ctx.fillRect(r.x, r.y, r.w, r.h));
-
-      // 農田
-      farms.forEach(f => {
-        ctx.fillStyle = '#6f5134';
-        ctx.fillRect(f.x, f.y, f.w, f.h);
-        ctx.fillStyle = '#5a7a3e';
-        for (let row = 16; row < f.h - 10; row += 26) {
-          ctx.fillRect(f.x + 14, f.y + row, f.w - 28, 12);
+      // 繪製 45 度地面格仔
+      for (let gy = 0; gy < GRID_SIZE; gy++) {
+        for (let gx = 0; gx < GRID_SIZE; gx++) {
+          const t = mapGrid[gy][gx];
+          let fill = '#6e9154';
+          if (t === 1) fill = '#b99f77';
+          else if (t === 2) fill = (gy % 2 === 0) ? '#65492e' : '#58783c';
+          drawDiamondTile(gx, gy, fill, 'rgba(0,0,0,0.06)');
         }
-      });
-
-      // 2.5D Y軸深度排序繪製
-      const renderList = [
-        ...props.map(p => ({ kind: p.type, sortY: p.y + p.h, data: p })),
-        { kind: 'player', sortY: player.y, data: player }
-      ];
-      renderList.sort((a, b) => a.sortY - b.sortY);
-
-      for (const item of renderList) {
-        if (item.kind === 'house' || item.kind === 'smithy') drawHouse(item.data);
-        else if (item.kind === 'tree') drawTree(item.data);
-        else if (item.kind === 'well') drawWell(item.data);
-        else if (item.kind === 'lantern') drawLantern(item.data);
-        else if (item.kind === 'player') drawPlayer();
       }
 
-      // 夜晚光暈（燈籠＋鐵匠火爐）
+      // 依 (gx + gy) 做等角深度排序
+      const items = [
+        ...props.map(p => ({ kind: p.type, depth: p.gx + p.gy + p.gw + p.gh, data: p })),
+        { kind: 'player', depth: player.gx + player.gy + 0.5, data: player }
+      ];
+      items.sort((a, b) => a.depth - b.depth);
+
+      for (const item of items) {
+        if (item.kind === 'house' || item.kind === 'smithy' || item.kind === 'well') drawIsoBuilding(item.data);
+        else if (item.kind === 'tree') drawIsoTree(item.data);
+        else if (item.kind === 'lantern') drawIsoLantern(item.data);
+        else if (item.kind === 'player') drawIsoPlayer();
+      }
+
+      // 日夜燈光光暈
       if (timeMode !== 'morning') {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const glowAlpha = timeMode === 'night' ? 0.28 : 0.14;
+        const alpha = timeMode === 'night' ? 0.28 : 0.14;
         for (const p of props) {
-          if (p.light) {
-            const gx = p.x + 12;
-            const gy = p.y - 26;
-            const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 110);
-            g.addColorStop(0, `rgba(255, 204, 102, ${glowAlpha})`);
-            g.addColorStop(1, 'rgba(255, 204, 102, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(gx, gy, 110, 0, Math.PI * 2); ctx.fill();
-          }
-          if (p.type === 'smithy') {
-            const gx = p.x - 24;
-            const gy = p.y + p.h - 22;
-            const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 95);
-            g.addColorStop(0, `rgba(255, 130, 50, ${glowAlpha})`);
-            g.addColorStop(1, 'rgba(255, 130, 50, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(gx, gy, 95, 0, Math.PI * 2); ctx.fill();
-          }
+          if (!p.light && p.type !== 'smithy') continue;
+          const pos = gridToIso(p.gx, p.gy);
+          const g = ctx.createRadialGradient(pos.x, pos.y - 18, 3, pos.x, pos.y - 18, 95);
+          g.addColorStop(0, `rgba(255, 198, 92, ${alpha})`);
+          g.addColorStop(1, 'rgba(255, 198, 92, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(pos.x, pos.y - 18, 95, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }
 
       ctx.restore();
 
-      // 日夜整體濾鏡
       if (timeMode === 'dusk') {
         ctx.fillStyle = 'rgba(220, 120, 50, 0.22)';
         ctx.fillRect(0, 0, W, H);
