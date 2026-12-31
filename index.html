@@ -21,7 +21,7 @@
       display: block;
       width: 100vw;
       height: 100vh;
-      image-rendering: pixelated;
+      image-rendering: auto;
     }
     .hud {
       position: fixed;
@@ -190,6 +190,83 @@
       });
     });
 
+    // 主角素材設定（已接駁 assets/player/*.png）
+    const SPRITE_CONFIG = {
+      autoKeyLight: false,    // ZIP 內嘅 PNG 已經去背及對齊腳底
+      lightThreshold: 235,
+      runFrames: 8,
+      runFps: 12,
+      renderHeight: 112,      // 手機／桌面 2.5D 顯示高度（可按喜好改 96~140）
+      paths: {
+        idle: {
+          down:  'assets/player/idle_down.png',
+          up:    'assets/player/idle_up.png',
+          left:  'assets/player/idle_left.png',
+          right: 'assets/player/idle_right.png'
+        },
+        run: {
+          down:  'assets/player/run_down.png',
+          up:    'assets/player/run_up.png',
+          left:  'assets/player/run_left.png',
+          right: 'assets/player/run_right.png'
+        }
+      }
+    };
+
+    const sprites = { idle: {}, run: {} };
+
+    function processSpriteImage(rawImg, frames) {
+      const w = rawImg.naturalWidth;
+      const h = rawImg.naturalHeight;
+      const off = document.createElement('canvas');
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext('2d');
+      octx.drawImage(rawImg, 0, 0);
+
+      if (SPRITE_CONFIG.autoKeyLight) {
+        const imgData = octx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const th = SPRITE_CONFIG.lightThreshold;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r >= th && g >= th && b >= th && Math.max(r, g, b) - Math.min(r, g, b) < 28) {
+            d[i + 3] = 0;
+          }
+        }
+        octx.putImageData(imgData, 0, 0);
+      }
+
+      // 等寬格仔直接切（已對齊腳底基準線），保留每格中心穩定
+      const cellW = w / frames;
+      const frameBoxes = [];
+      for (let f = 0; f < frames; f++) {
+        frameBoxes.push({
+          sx: Math.round(f * cellW),
+          sy: 0,
+          sw: Math.round(cellW),
+          sh: h
+        });
+      }
+      return { canvas: off, frames: frameBoxes, ready: true };
+    }
+
+    function loadSprite(state, dir, url, frames) {
+      const img = new Image();
+      img.onload = () => {
+        sprites[state][dir] = processSpriteImage(img, frames);
+      };
+      img.onerror = () => {
+        sprites[state][dir] = { ready: false };
+      };
+      img.src = url;
+    }
+
+    ['down', 'up', 'left', 'right'].forEach(dir => {
+      loadSprite('idle', dir, SPRITE_CONFIG.paths.idle[dir], 1);
+      loadSprite('run', dir, SPRITE_CONFIG.paths.run[dir], SPRITE_CONFIG.runFrames);
+    });
+
     // 玩家
     const player = {
       x: 780,
@@ -197,7 +274,9 @@
       r: 14,
       speed: 210,
       dir: 'down',
-      walkAnim: 0
+      moving: false,
+      animTimer: 0,
+      frameIndex: 0
     };
 
     // 鍵盤與虛擬掣
@@ -248,18 +327,9 @@
         x: 690, y: 690, w: 68, h: 52,
         msg: '清涼嘅井水。呢個世界仲未有火槍，每日嘅生活就係日出而作、日入而息。'
       },
-      {
-        type: 'lantern', name: '路邊燈籠',
-        x: 706, y: 495, w: 24, h: 24, light: true
-      },
-      {
-        type: 'lantern', name: '路邊燈籠',
-        x: 840, y: 495, w: 24, h: 24, light: true
-      },
-      {
-        type: 'lantern', name: '舖前火燈',
-        x: 900, y: 505, w: 24, h: 24, light: true
-      },
+      { type: 'lantern', name: '路邊燈籠', x: 706, y: 495, w: 24, h: 24, light: true },
+      { type: 'lantern', name: '路邊燈籠', x: 840, y: 495, w: 24, h: 24, light: true },
+      { type: 'lantern', name: '舖前火燈', x: 900, y: 505, w: 24, h: 24, light: true },
       { type: 'tree', x: 240, y: 380, w: 46, h: 32 },
       { type: 'tree', x: 360, y: 330, w: 46, h: 32 },
       { type: 'tree', x: 1220, y: 360, w: 46, h: 32 },
@@ -320,12 +390,20 @@
 
         if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left';
         else player.dir = dy > 0 ? 'down' : 'up';
-        player.walkAnim += dt * 10;
+
+        player.moving = true;
+        player.animTimer += dt;
+        const step = 1 / SPRITE_CONFIG.runFps;
+        if (player.animTimer >= step) {
+          player.animTimer -= step;
+          player.frameIndex = (player.frameIndex + 1) % SPRITE_CONFIG.runFrames;
+        }
       } else {
-        player.walkAnim = 0;
+        player.moving = false;
+        player.animTimer = 0;
+        player.frameIndex = 0;
       }
 
-      // 偵測附近可互動建築
       activeInteractable = null;
       let minDist = 95;
       for (const p of props) {
@@ -349,26 +427,20 @@
 
     function drawHouse(p) {
       const { x, y, w, h, roofColor, wallColor } = p;
-      // 陰影
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.fillRect(x + 8, y + h - 8, w, 18);
-      // 牆身
       ctx.fillStyle = wallColor;
       ctx.fillRect(x, y, w, h);
-      // 木樑
       ctx.fillStyle = '#5c402d';
       ctx.fillRect(x, y, 8, h);
       ctx.fillRect(x + w - 8, y, 8, h);
       ctx.fillRect(x, y + h - 8, w, 8);
-      // 門
       ctx.fillStyle = '#6b472d';
       ctx.fillRect(x + w / 2 - 20, y + h - 52, 40, 52);
-      // 窗（夜晚著燈）
       const winColor = timeMode === 'morning' ? '#6c8ea4' : '#ffcf6b';
       ctx.fillStyle = winColor;
       ctx.fillRect(x + 26, y + 48, 28, 24);
       ctx.fillRect(x + w - 54, y + 48, 28, 24);
-      // 2.5D 斜屋頂
       ctx.fillStyle = roofColor;
       ctx.beginPath();
       ctx.moveTo(x - 18, y + 18);
@@ -380,7 +452,6 @@
       ctx.fillStyle = 'rgba(255,255,255,0.1)';
       ctx.fillRect(x + 22, y - 56, w - 44, 6);
 
-      // 鐵匠舖特別加火爐
       if (p.type === 'smithy') {
         ctx.fillStyle = '#3c3632';
         ctx.fillRect(x - 42, y + h - 46, 36, 46);
@@ -403,10 +474,8 @@
       ctx.beginPath();
       ctx.ellipse(cx, by, 34, 14, 0, 0, Math.PI * 2);
       ctx.fill();
-      // 樹幹
       ctx.fillStyle = '#6c492c';
       ctx.fillRect(cx - 10, by - 46, 20, 48);
-      // 樹冠（多層 2.5D 質感）
       ctx.fillStyle = '#3c6e3b';
       ctx.beginPath(); ctx.arc(cx, by - 66, 40, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#4e8a45';
@@ -416,7 +485,6 @@
 
     function drawWell(p) {
       const cx = p.x + p.w / 2;
-      const cy = p.y + p.h / 2;
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.beginPath(); ctx.ellipse(cx, p.y + p.h, 36, 14, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#8b8d8e';
@@ -440,44 +508,45 @@
     }
 
     function drawPlayer() {
-      const bob = Math.abs(Math.sin(player.walkAnim)) * 4;
-      const { x, y } = player;
+      const { x, y, dir, moving, frameIndex } = player;
       // 腳底陰影
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.beginPath(); ctx.ellipse(x, y, 14, 7, 0, 0, Math.PI * 2); ctx.fill();
-      // 身體（布衣農民造型）
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.beginPath(); ctx.ellipse(x, y, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+      const state = moving ? 'run' : 'idle';
+      const spr = sprites[state][dir]?.ready ? sprites[state][dir] : sprites.idle[dir];
+
+      if (spr && spr.ready) {
+        const box = spr.frames[frameIndex % spr.frames.length];
+        const dh = SPRITE_CONFIG.renderHeight;
+        const dw = dh * (box.sw / box.sh);
+        ctx.drawImage(spr.canvas, box.sx, box.sy, box.sw, box.sh, x - dw / 2, y - dh, dw, dh);
+        return;
+      }
+
+      // 備用占位人（僅在圖片載入失敗時出現）
+      const bob = moving ? Math.abs(Math.sin(performance.now() * 0.012)) * 4 : 0;
       ctx.fillStyle = '#4a6b82';
       ctx.fillRect(x - 10, y - 34 - bob, 20, 26);
-      // 頭
       ctx.fillStyle = '#f2cfb3';
       ctx.beginPath(); ctx.arc(x, y - 44 - bob, 11, 0, Math.PI * 2); ctx.fill();
-      // 頭髮
       ctx.fillStyle = '#2d241e';
       ctx.beginPath(); ctx.arc(x, y - 47 - bob, 11, Math.PI, Math.PI * 2); ctx.fill();
-      // 腳
-      const leg = Math.sin(player.walkAnim) * 5;
-      ctx.fillStyle = '#332a24';
-      ctx.fillRect(x - 8, y - 10 + leg * 0.5, 6, 10);
-      ctx.fillRect(x + 2, y - 10 - leg * 0.5, 6, 10);
     }
 
     function draw() {
-      // 鏡頭跟隨玩家
       const camX = Math.max(0, Math.min(WORLD_W - W, player.x - W / 2));
       const camY = Math.max(0, Math.min(WORLD_H - H, player.y - H / 2));
 
       ctx.save();
       ctx.translate(-camX, -camY);
 
-      // 草地底色
       ctx.fillStyle = '#739557';
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-      // 泥路
       ctx.fillStyle = '#b99f77';
       roads.forEach(r => ctx.fillRect(r.x, r.y, r.w, r.h));
 
-      // 農田
       farms.forEach(f => {
         ctx.fillStyle = '#6f5134';
         ctx.fillRect(f.x, f.y, f.w, f.h);
@@ -487,7 +556,6 @@
         }
       });
 
-      // 2.5D Y軸深度排序繪製
       const renderList = [
         ...props.map(p => ({ kind: p.type, sortY: p.y + p.h, data: p })),
         { kind: 'player', sortY: player.y, data: player }
@@ -502,29 +570,24 @@
         else if (item.kind === 'player') drawPlayer();
       }
 
-      // 夜晚光暈（燈籠＋鐵匠火爐）
       if (timeMode !== 'morning') {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         const glowAlpha = timeMode === 'night' ? 0.28 : 0.14;
         for (const p of props) {
           if (p.light) {
-            const gx = p.x + 12;
-            const gy = p.y - 26;
+            const gx = p.x + 12, gy = p.y - 26;
             const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 110);
             g.addColorStop(0, `rgba(255, 204, 102, ${glowAlpha})`);
             g.addColorStop(1, 'rgba(255, 204, 102, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(gx, gy, 110, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, 110, 0, Math.PI * 2); ctx.fill();
           }
           if (p.type === 'smithy') {
-            const gx = p.x - 24;
-            const gy = p.y + p.h - 22;
+            const gx = p.x - 24, gy = p.y + p.h - 22;
             const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 95);
             g.addColorStop(0, `rgba(255, 130, 50, ${glowAlpha})`);
             g.addColorStop(1, 'rgba(255, 130, 50, 0)');
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(gx, gy, 95, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, 95, 0, Math.PI * 2); ctx.fill();
           }
         }
         ctx.restore();
@@ -532,7 +595,6 @@
 
       ctx.restore();
 
-      // 日夜整體濾鏡
       if (timeMode === 'dusk') {
         ctx.fillStyle = 'rgba(220, 120, 50, 0.22)';
         ctx.fillRect(0, 0, W, H);
