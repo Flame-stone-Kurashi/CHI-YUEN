@@ -3,69 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>始源 · 2D 骨骼動作與換裝測試器（rig-test）</title>
+  <title>始源 · 2D 骨骼動作與換裝測試器 v2（rig-test）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #181a1c;
-      color: #f4efe6;
+      background: #181a1c; color: #f4efe6;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      overflow: hidden;
+      display: flex; flex-direction: column; height: 100vh; overflow: hidden;
     }
     header {
-      padding: 10px 16px;
-      background: rgba(24, 26, 28, 0.95);
+      padding: 10px 16px; background: rgba(24, 26, 28, 0.95);
       border-bottom: 1px solid rgba(255, 244, 220, 0.14);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
     }
-    header h1 { font-size: 15px; font-weight: 600; letter-spacing: 0.4px; }
+    header h1 { font-size: 15px; font-weight: 600; }
     header span { font-size: 12px; color: #b9b09e; }
-    .main {
-      flex: 1;
-      display: flex;
-      min-height: 0;
-    }
+    .main { flex: 1; display: flex; min-height: 0; }
     .stage {
-      flex: 1;
-      position: relative;
+      flex: 1; position: relative;
       background: radial-gradient(circle at 50% 45%, #2b2f33 0%, #191b1d 75%);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: hidden;
+      display: flex; justify-content: center; align-items: center; overflow: hidden;
     }
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
+    canvas { display: block; width: 100%; height: 100%; }
     .badge {
-      position: absolute;
-      bottom: 12px;
-      left: 12px;
-      background: rgba(0, 0, 0, 0.55);
-      border: 1px solid rgba(255, 244, 220, 0.18);
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-size: 11px;
-      color: #d8ceba;
+      position: absolute; bottom: 12px; left: 12px;
+      background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 244, 220, 0.18);
+      padding: 5px 10px; border-radius: 8px; font-size: 11px; color: #d8ceba;
     }
     .panel {
-      width: 300px;
-      background: #202326;
+      width: 300px; background: #202326;
       border-left: 1px solid rgba(255, 244, 220, 0.12);
-      padding: 12px 14px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
     }
     @media (max-width: 720px) {
       .main { flex-direction: column; }
@@ -73,92 +41,54 @@
       .panel { width: 100%; flex: 0.85; border-left: none; border-top: 1px solid rgba(255, 244, 220, 0.12); }
     }
     .group {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 244, 220, 0.08);
-      border-radius: 10px;
-      padding: 10px;
+      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 244, 220, 0.08);
+      border-radius: 10px; padding: 10px;
     }
-    .group h2 {
-      font-size: 12px;
-      color: #e6c68a;
-      margin-bottom: 8px;
-      font-weight: 600;
-    }
-    .btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .group h2 { font-size: 12px; color: #e6c68a; margin-bottom: 8px; font-weight: 600; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
     button {
-      background: rgba(255, 244, 220, 0.1);
-      color: #f4efe6;
-      border: 1px solid rgba(255, 244, 220, 0.22);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      cursor: pointer;
+      background: rgba(255, 244, 220, 0.1); color: #f4efe6;
+      border: 1px solid rgba(255, 244, 220, 0.22); border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; cursor: pointer;
     }
     button:hover, button.active {
-      background: rgba(242, 184, 92, 0.32);
-      border-color: #f2b85c;
-      color: #fff5e0;
+      background: rgba(242, 184, 92, 0.32); border-color: #f2b85c; color: #fff5e0;
     }
     .slider-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      font-size: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 6px; font-size: 12px;
     }
-    .slider-row label { width: 68px; color: #d3cbb9; }
+    .slider-row label { width: 72px; color: #d3cbb9; }
     .slider-row input[type=range] { flex: 1; accent-color: #f2b85c; }
-    .slider-row span { width: 34px; text-align: right; color: #a79e8d; font-variant-numeric: tabular-nums; }
-    .toggle {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: #d3cbb9;
-      margin-top: 4px;
-      cursor: pointer;
-    }
+    .slider-row span { width: 38px; text-align: right; color: #a79e8d; font-variant-numeric: tabular-nums; }
+    .toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d3cbb9; margin-top: 6px; cursor: pointer; }
   </style>
 </head>
 <body>
   <header>
-    <h1>始源 · 2D 骨骼動作與換裝測試器</h1>
-    <span>正面 11 件獨立拆件 · 母版骨架預覽</span>
+    <h1>始源 · 2D 骨骼動作與換裝測試器 v2</h1>
+    <span>正面骨架修正 · 軸點校準 · 圖層排序</span>
   </header>
-
   <div class="main">
     <div class="stage">
       <canvas id="c"></canvas>
-      <div class="badge" id="statusBadge">模式：待機呼吸 · 角色：農村少年</div>
+      <div class="badge" id="statusBadge">模式：待機呼吸 · 視角：正面</div>
     </div>
-
     <div class="panel">
       <div class="group">
-        <h2>1. 動作播放</h2>
+        <h2>1. 動作播放（正面適配）</h2>
         <div class="btn-row">
           <button data-anim="manual">手動拉關節</button>
           <button data-anim="idle" class="active">待機呼吸</button>
-          <button data-anim="walk">行路循環</button>
+          <button data-anim="walk_front">正面行路</button>
           <button data-anim="wave">揮手打招呼</button>
           <button data-anim="attack">揮刀蓄力</button>
         </div>
-        <label class="toggle">
-          <input type="checkbox" id="showJoints" checked />
-          顯示關節軸點（紅點 Pivot）
-        </label>
-        <label class="toggle">
-          <input type="checkbox" id="flipX" />
-          水平鏡像翻轉（左右共用）
-        </label>
+        <label class="toggle"><input type="checkbox" id="showJoints" checked /> 顯示關節軸點（紅點 Pivot）</label>
+        <label class="toggle"><input type="checkbox" id="flipX" /> 水平鏡像翻轉</label>
       </div>
-
       <div class="group">
-        <h2>2. 一鍵換膚／變角色測試</h2>
+        <h2>2. 一鍵換膚測試</h2>
         <div class="btn-row">
           <button data-skin="default" class="active">原色農夫</button>
           <button data-skin="guard">守衛（藍袍）</button>
@@ -166,286 +96,150 @@
           <button data-skin="elder">長者（灰白）</button>
         </div>
       </div>
-
       <div class="group">
-        <h2>3. 手動關節角度微調</h2>
-        <div class="slider-row"><label>頭部傾斜</label><input type="range" id="head" min="-35" max="35" value="0" /><span id="head_v">0°</span></div>
-        <div class="slider-row"><label>軀幹擺動</label><input type="range" id="torso" min="-25" max="25" value="0" /><span id="torso_v">0°</span></div>
-        <div class="slider-row"><label>左上臂</label><input type="range" id="arm_upper_l" min="-140" max="60" value="0" /><span id="arm_upper_l_v">0°</span></div>
-        <div class="slider-row"><label>右上臂</label><input type="range" id="arm_upper_r" min="-60" max="140" value="0" /><span id="arm_upper_r_v">0°</span></div>
-        <div class="slider-row"><label>左大腿</label><input type="range" id="thigh_l" min="-45" max="45" value="0" /><span id="thigh_l_v">0°</span></div>
-        <div class="slider-row"><label>右大腿</label><input type="range" id="thigh_r" min="-45" max="45" value="0" /><span id="thigh_r_v">0°</span></div>
-        <div class="slider-row"><label>整體縮放</label><input type="range" id="scale" min="40" max="120" value="72" /><span id="scale_v">0.72</span></div>
+        <h2>3. 手動關節微調</h2>
+        <div class="slider-row"><label>頭部傾斜</label><input type="range" id="head" min="-25" max="25" value="0" /><span id="head_v">0°</span></div>
+        <div class="slider-row"><label>軀幹擺動</label><input type="range" id="torso" min="-12" max="12" value="0" /><span id="torso_v">0°</span></div>
+        <div class="slider-row"><label>左上臂</label><input type="range" id="arm_upper_l" min="-45" max="135" value="0" /><span id="arm_upper_l_v">0°</span></div>
+        <div class="slider-row"><label>右上臂</label><input type="range" id="arm_upper_r" min="-135" max="45" value="0" /><span id="arm_upper_r_v">0°</span></div>
+        <div class="slider-row"><label>左腿微縮</label><input type="range" id="leg_l_scale" min="75" max="105" value="100" /><span id="leg_l_scale_v">1.00</span></div>
+        <div class="slider-row"><label>右腿微縮</label><input type="range" id="leg_r_scale" min="75" max="105" value="100" /><span id="leg_r_scale_v">1.00</span></div>
+        <div class="slider-row"><label>整體縮放</label><input type="range" id="scale" min="40" max="110" value="62" /><span id="scale_v">0.62</span></div>
       </div>
     </div>
   </div>
-
   <script>
     const canvas = document.getElementById('c');
     const ctx = canvas.getContext('2d');
     const statusBadge = document.getElementById('statusBadge');
-
     function resize() {
       const r = canvas.parentElement.getBoundingClientRect();
-      canvas.width = r.width * devicePixelRatio;
-      canvas.height = r.height * devicePixelRatio;
+      canvas.width = r.width * devicePixelRatio; canvas.height = r.height * devicePixelRatio;
       ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     }
-    window.addEventListener('resize', resize);
-    resize();
+    window.addEventListener('resize', resize); resize();
 
-    // 載入 11 個拆件
-    const partNames = [
-      'head', 'torso', 'pelvis',
-      'arm_upper_l', 'arm_upper_r', 'arm_lower_l', 'arm_lower_r',
-      'thigh_l', 'thigh_r', 'shin_l', 'shin_r'
-    ];
+    const partNames = ['head','torso','pelvis','arm_upper_l','arm_upper_r','arm_lower_l','arm_lower_r','thigh_l','thigh_r','shin_l','shin_r'];
     const parts = {};
-    partNames.forEach(name => {
-      const img = new Image();
-      img.src = `parts/${name}.png`;
-      parts[name] = img;
-    });
+    partNames.forEach(n => { const img = new Image(); img.src = `parts/${n}.png`; parts[n] = img; });
 
-    // 關節狀態
-    let animMode = 'idle';
-    let skinMode = 'default';
-    let showJoints = true;
-    let flipX = false;
-    let charScale = 0.72;
-
-    const pose = {
-      head: 0,
-      torso: 0,
-      arm_upper_l: 0,
-      arm_upper_r: 0,
-      arm_lower_l: 0,
-      arm_lower_r: 0,
-      thigh_l: 0,
-      thigh_r: 0,
-      shin_l: 0,
-      shin_r: 0,
-      bobY: 0
+    const PIVOTS = {
+      pelvis: { x: 103, y: 20 }, thigh_l: { x: 53, y: 16 }, thigh_r: { x: 53, y: 16 },
+      shin_l: { x: 58, y: 16 }, shin_r: { x: 58, y: 16 }, torso: { x: 103, y: 294 },
+      head: { x: 120, y: 325 }, arm_upper_l: { x: 96, y: 34 }, arm_upper_r: { x: 24, y: 34 },
+      arm_lower_l: { x: 84, y: 18 }, arm_lower_r: { x: 18, y: 18 }
     };
 
+    let animMode = 'idle', skinMode = 'default', showJoints = true, flipX = false, charScale = 0.62;
+    const pose = { head:0, torso:0, arm_upper_l:0, arm_upper_r:0, arm_lower_l:0, arm_lower_r:0, leg_l_scale:1, leg_r_scale:1, leg_l_y:0, leg_r_y:0, bobY:0 };
     const skinFilters = {
-      default: 'none',
-      guard: 'hue-rotate(175deg) saturate(1.15) brightness(0.95)',
-      bandit: 'hue-rotate(-38deg) saturate(1.25) brightness(0.88)',
-      elder: 'saturate(0.35) brightness(1.06) contrast(0.96)'
+      default: 'none', guard: 'hue-rotate(175deg) saturate(1.15) brightness(0.95)',
+      bandit: 'hue-rotate(-38deg) saturate(1.25) brightness(0.88)', elder: 'saturate(0.35) brightness(1.06) contrast(0.96)'
     };
-    const skinNames = {
-      default: '農村少年',
-      guard: '守衛（藍袍）',
-      bandit: '山賊（暗紅）',
-      elder: '長者（灰白）'
-    };
+    const skinNames = { default:'原色農夫', guard:'守衛（藍袍）', bandit:'山賊（暗紅）', elder:'長者（灰白）' };
+    const animLabels = { manual:'手動拉關節', idle:'待機呼吸', walk_front:'正面行路', wave:'揮手打招呼', attack:'揮刀蓄力' };
 
-    function updateBadge() {
-      const animLabels = {
-        manual: '手動拉關節',
-        idle: '待機呼吸',
-        walk: '行路循環',
-        wave: '揮手打招呼',
-        attack: '揮刀蓄力'
-      };
-      statusBadge.textContent = `模式：${animLabels[animMode]} · 角色：${skinNames[skinMode]}`;
-    }
-
-    document.querySelectorAll('[data-anim]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-anim]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        animMode = btn.dataset.anim;
-        updateBadge();
-      });
-    });
-
-    document.querySelectorAll('[data-skin]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-skin]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        skinMode = btn.dataset.skin;
-        updateBadge();
-      });
-    });
-
+    function updateBadge() { statusBadge.textContent = `模式：${animLabels[animMode]} · 角色：${skinNames[skinMode]}`; }
+    document.querySelectorAll('[data-anim]').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('[data-anim]').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); animMode = b.dataset.anim; updateBadge();
+    }));
+    document.querySelectorAll('[data-skin]').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('[data-skin]').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); skinMode = b.dataset.skin; updateBadge();
+    }));
     document.getElementById('showJoints').addEventListener('change', e => showJoints = e.target.checked);
     document.getElementById('flipX').addEventListener('change', e => flipX = e.target.checked);
 
-    const sliderIds = ['head', 'torso', 'arm_upper_l', 'arm_upper_r', 'thigh_l', 'thigh_r'];
+    const sliderIds = ['head','torso','arm_upper_l','arm_upper_r','leg_l_scale','leg_r_scale'];
     sliderIds.forEach(id => {
-      const el = document.getElementById(id);
-      const val = document.getElementById(id + '_v');
+      const el = document.getElementById(id), val = document.getElementById(id + '_v');
       el.addEventListener('input', () => {
         animMode = 'manual';
         document.querySelectorAll('[data-anim]').forEach(b => b.classList.toggle('active', b.dataset.anim === 'manual'));
-        pose[id] = Number(el.value);
-        val.textContent = el.value + '°';
+        pose[id] = id.endsWith('_scale') ? Number(el.value) / 100 : Number(el.value);
+        val.textContent = id.endsWith('_scale') ? pose[id].toFixed(2) : el.value + '°';
         updateBadge();
       });
     });
-
-    const scaleEl = document.getElementById('scale');
-    const scaleVal = document.getElementById('scale_v');
-    scaleEl.addEventListener('input', () => {
-      charScale = Number(scaleEl.value) / 100;
-      scaleVal.textContent = charScale.toFixed(2);
-    });
+    const scaleEl = document.getElementById('scale'), scaleVal = document.getElementById('scale_v');
+    scaleEl.addEventListener('input', () => { charScale = Number(scaleEl.value) / 100; scaleVal.textContent = charScale.toFixed(2); });
 
     const DEG = Math.PI / 180;
-
-    function drawPart(name, pivotX, pivotY, angleDeg = 0, useFilter = false) {
-      const img = parts[name];
+    function drawPart(name, angleDeg = 0, useFilter = false) {
+      const img = parts[name], p = PIVOTS[name];
       if (!img || !img.complete || img.naturalWidth === 0) return;
-      ctx.save();
-      ctx.rotate(angleDeg * DEG);
-      if (useFilter && skinFilters[skinMode] !== 'none') {
-        ctx.filter = skinFilters[skinMode];
-      }
-      ctx.drawImage(img, -pivotX, -pivotY);
-      ctx.restore();
+      ctx.save(); ctx.rotate(angleDeg * DEG);
+      if (useFilter && skinFilters[skinMode] !== 'none') ctx.filter = skinFilters[skinMode];
+      ctx.drawImage(img, -p.x, -p.y); ctx.restore();
       if (showJoints) {
-        ctx.fillStyle = '#ff5252';
-        ctx.beginPath();
-        ctx.arc(0, 0, 5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = '#ff3b30'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
     }
 
     function animate(t) {
       if (animMode === 'idle') {
-        pose.bobY = Math.sin(t * 2.6) * 4;
-        pose.head = Math.sin(t * 1.4) * 2.2;
-        pose.torso = Math.sin(t * 2.6) * 1.1;
-        pose.arm_upper_l = 4 + Math.sin(t * 2.6) * 3;
-        pose.arm_upper_r = -4 - Math.sin(t * 2.6) * 3;
-        pose.thigh_l = 0; pose.thigh_r = 0;
-        pose.shin_l = 0; pose.shin_r = 0;
-      } else if (animMode === 'walk') {
-        const w = Math.sin(t * 6.5);
-        pose.bobY = -Math.abs(w) * 10;
-        pose.head = -w * 2;
-        pose.torso = w * 3;
-        pose.arm_upper_l = w * 22;
-        pose.arm_upper_r = -w * 22;
-        pose.thigh_l = -w * 20;
-        pose.thigh_r = w * 20;
-        pose.shin_l = Math.max(0, -w) * 16;
-        pose.shin_r = Math.max(0, w) * 16;
+        pose.bobY = Math.sin(t * 2.4) * 3; pose.head = Math.sin(t * 1.4) * 1.8; pose.torso = Math.sin(t * 2.4) * 0.8;
+        pose.arm_upper_l = 3 + Math.sin(t * 2.4) * 2.5; pose.arm_upper_r = -3 - Math.sin(t * 2.4) * 2.5;
+        pose.arm_lower_l = 0; pose.arm_lower_r = 0; pose.leg_l_scale = 1; pose.leg_r_scale = 1; pose.leg_l_y = 0; pose.leg_r_y = 0;
+      } else if (animMode === 'walk_front') {
+        const s = Math.sin(t * 6.0);
+        pose.bobY = -Math.abs(s) * 8; pose.head = -s * 2.5; pose.torso = s * 2.2;
+        pose.arm_upper_l = 8 + s * 10; pose.arm_upper_r = -8 - s * 10;
+        pose.arm_lower_l = -s * 6; pose.arm_lower_r = s * 6;
+        pose.leg_l_scale = 1 - Math.max(0, s) * 0.14; pose.leg_r_scale = 1 - Math.max(0, -s) * 0.14;
+        pose.leg_l_y = -Math.max(0, s) * 14; pose.leg_r_y = -Math.max(0, -s) * 14;
       } else if (animMode === 'wave') {
-        pose.bobY = Math.sin(t * 3) * 3;
-        pose.head = -5 + Math.sin(t * 3) * 3;
-        pose.torso = -3;
-        pose.arm_upper_l = 6;
-        pose.arm_upper_r = -105 + Math.sin(t * 10) * 16;
-        pose.thigh_l = 0; pose.thigh_r = 0;
+        pose.bobY = Math.sin(t * 3) * 2; pose.head = -4 + Math.sin(t * 3) * 2.5; pose.torso = -2;
+        pose.arm_upper_l = 4; pose.arm_upper_r = -118 + Math.sin(t * 10) * 14; pose.arm_lower_r = -18 + Math.cos(t * 10) * 12;
+        pose.leg_l_scale = 1; pose.leg_r_scale = 1; pose.leg_l_y = 0; pose.leg_r_y = 0;
       } else if (animMode === 'attack') {
-        const phase = (t * 2.2) % 2;
-        if (phase < 1.1) {
-          // 蓄力
-          pose.torso = -10;
-          pose.arm_upper_r = -75;
-          pose.arm_upper_l = 18;
-          pose.head = 5;
-          pose.bobY = 6;
-        } else {
-          // 揮斬
-          pose.torso = 14;
-          pose.arm_upper_r = 55;
-          pose.arm_upper_l = -20;
-          pose.head = -8;
-          pose.bobY = -4;
-        }
-        pose.thigh_l = -8;
-        pose.thigh_r = 10;
+        const p = (t * 2.0) % 2;
+        pose.torso = p < 1 ? -6 : 8; pose.arm_upper_r = p < 1 ? -105 : 26; pose.arm_lower_r = p < 1 ? -25 : 10;
+        pose.arm_upper_l = p < 1 ? 12 : -10; pose.head = p < 1 ? 4 : -5; pose.bobY = p < 1 ? 4 : -3;
+        pose.leg_l_scale = 1; pose.leg_r_scale = 1; pose.leg_l_y = 0; pose.leg_r_y = 0;
       }
       if (animMode !== 'manual') {
         sliderIds.forEach(id => {
-          const el = document.getElementById(id);
-          const val = document.getElementById(id + '_v');
-          el.value = Math.round(pose[id]);
-          val.textContent = Math.round(pose[id]) + '°';
+          const el = document.getElementById(id), val = document.getElementById(id + '_v');
+          el.value = id.endsWith('_scale') ? Math.round(pose[id] * 100) : Math.round(pose[id]);
+          val.textContent = id.endsWith('_scale') ? pose[id].toFixed(2) : Math.round(pose[id]) + '°';
         });
       }
     }
 
     function render(now) {
-      const t = now / 1000;
-      animate(t);
-
-      const W = canvas.clientWidth;
-      const H = canvas.clientHeight;
+      animate(now / 1000);
+      const W = canvas.clientWidth, H = canvas.clientHeight;
       ctx.clearRect(0, 0, W, H);
-
-      // 地面陰影
-      const cx = W / 2;
-      const groundY = H * 0.84;
+      const cx = W / 2, groundY = H * 0.85;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath();
-      ctx.ellipse(cx, groundY, 72 * charScale, 18 * charScale, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx, groundY, 72 * charScale, 16 * charScale, 0, 0, Math.PI * 2); ctx.fill();
 
       ctx.save();
-      ctx.translate(cx, groundY - 260 * charScale + pose.bobY * charScale);
+      ctx.translate(cx, groundY - 310 * charScale + pose.bobY * charScale);
       ctx.scale(flipX ? -charScale : charScale, charScale);
 
-      // 1. 左大腿 + 左小腿
-      ctx.save();
-      ctx.translate(-50, 22);
-      ctx.rotate(pose.thigh_l * DEG);
-      drawPart('thigh_l', 55, 28, 0, true);
-      ctx.translate(-4, 108);
-      drawPart('shin_l', 60, 24, pose.shin_l, true);
-      ctx.restore();
+      ctx.save(); ctx.translate(-52, 8 + pose.leg_l_y); ctx.scale(1, pose.leg_l_scale);
+      drawPart('thigh_l', 0, true); ctx.translate(0, 118); drawPart('shin_l', 0, true); ctx.restore();
 
-      // 2. 右大腿 + 右小腿
-      ctx.save();
-      ctx.translate(50, 22);
-      ctx.rotate(pose.thigh_r * DEG);
-      drawPart('thigh_r', 52, 28, 0, true);
-      ctx.translate(4, 108);
-      drawPart('shin_r', 56, 24, pose.shin_r, true);
-      ctx.restore();
+      ctx.save(); ctx.translate(52, 8 + pose.leg_r_y); ctx.scale(1, pose.leg_r_scale);
+      drawPart('thigh_r', 0, true); ctx.translate(0, 118); drawPart('shin_r', 0, true); ctx.restore();
 
-      // 3. 骨盆褲頭（唔受上半身擺動影響）
-      drawPart('pelvis', 103, 55, 0, true);
+      drawPart('pelvis', 0, true);
 
-      // 4. 上半身群組（跟隨 torso 擺動）
-      ctx.save();
-      ctx.translate(0, -18);
-      ctx.rotate(pose.torso * DEG);
+      ctx.save(); ctx.translate(0, 4); ctx.rotate(pose.torso * DEG);
+      drawPart('torso', 0, true);
 
-      // 左上臂 + 左前臂（後方）
-      ctx.save();
-      ctx.translate(-86, -185);
-      ctx.rotate(pose.arm_upper_l * DEG);
-      drawPart('arm_upper_l', 88, 32, 0, true);
-      ctx.translate(-42, 92);
-      drawPart('arm_lower_l', 80, 22, pose.arm_lower_l, false);
-      ctx.restore();
+      ctx.save(); ctx.translate(-92, -252); ctx.rotate(pose.arm_upper_l * DEG);
+      drawPart('arm_upper_l', 0, true); ctx.translate(-32, 96); drawPart('arm_lower_l', pose.arm_lower_l, false); ctx.restore();
 
-      // 右上臂 + 右前臂（後方）
-      ctx.save();
-      ctx.translate(86, -185);
-      ctx.rotate(pose.arm_upper_r * DEG);
-      drawPart('arm_upper_r', 31, 32, 0, true);
-      ctx.translate(42, 92);
-      drawPart('arm_lower_r', 20, 22, pose.arm_lower_r, false);
-      ctx.restore();
+      ctx.save(); ctx.translate(92, -252); ctx.rotate(pose.arm_upper_r * DEG);
+      drawPart('arm_upper_r', 0, true); ctx.translate(32, 96); drawPart('arm_lower_r', pose.arm_lower_r, false); ctx.restore();
 
-      // 軀幹衣服
-      drawPart('torso', 104, 248, 0, true);
-
-      // 頭部（頸部軸點）
-      ctx.save();
-      ctx.translate(0, -236);
-      drawPart('head', 120, 298, pose.head, false);
-      ctx.restore();
-
-      ctx.restore(); // end torso
-      ctx.restore(); // end root
-
+      ctx.save(); ctx.translate(0, -278); drawPart('head', pose.head, false); ctx.restore();
+      ctx.restore(); ctx.restore();
       requestAnimationFrame(render);
     }
     requestAnimationFrame(render);
