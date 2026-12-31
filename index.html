@@ -519,8 +519,11 @@
       if (spr && spr.ready) {
         const box = spr.frames[frameIndex % spr.frames.length];
         const dh = SPRITE_CONFIG.renderHeight;
-        const dw = dh * (box.sw / box.sh);
-        ctx.drawImage(spr.canvas, box.sx, box.sy, box.sw, box.sh, x - dw / 2, y - dh, dw, dh);
+        const ratio = Math.max(box.sw / box.sh, 0.42);
+        const widthBoost = (dir === 'left' || dir === 'right') ? 1.32 : 1.15;
+        const dw = dh * ratio * widthBoost;
+        const drawH = dh * 0.92;
+        ctx.drawImage(spr.canvas, box.sx, box.sy, box.sw, box.sh, x - dw / 2, y - drawH, dw, drawH);
         return;
       }
 
