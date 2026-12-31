@@ -1,0 +1,50 @@
+{
+  "idle_down.png": {
+    "frames": 1,
+    "width": 135,
+    "height": 384
+  },
+  "idle_up.png": {
+    "frames": 1,
+    "width": 136,
+    "height": 384
+  },
+  "idle_left.png": {
+    "frames": 1,
+    "width": 90,
+    "height": 384
+  },
+  "idle_right.png": {
+    "frames": 1,
+    "width": 91,
+    "height": 384
+  },
+  "run_down.png": {
+    "frames": 8,
+    "cellWidth": 101,
+    "cellHeight": 256,
+    "width": 808,
+    "height": 256
+  },
+  "run_up.png": {
+    "frames": 8,
+    "cellWidth": 100,
+    "cellHeight": 256,
+    "width": 800,
+    "height": 256
+  },
+  "run_left.png": {
+    "frames": 8,
+    "cellWidth": 107,
+    "cellHeight": 256,
+    "width": 856,
+    "height": 256
+  },
+  "run_right.png": {
+    "frames": 8,
+    "cellWidth": 108,
+    "cellHeight": 256,
+    "width": 864,
+    "height": 256
+  }
+}
