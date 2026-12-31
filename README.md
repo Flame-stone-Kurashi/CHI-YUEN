@@ -1,5 +1,16 @@
-# 始源 · 2D 骨骼動作與換裝測試器（rig-test）
+# 始源（暫定名）— 2.5D 冷兵器時代沙盒原型（主角素材整合包）
 
-## 內容
-- `rig-test.html`：用瀏覽器打開即可試拉關節滑桿、播放待機／行路／揮手／揮刀蓄力動畫、開關關節紅點（Pivot）、水平鏡像翻轉，同埋一鍵測試換膚效果。
-- `parts/`：已由正面拆件圖（`1000798256.jpg`）自動去底切出嘅 11 塊透明 PNG（`head`, `torso`, `pelvis`, `arm_upper_l/r`, `arm_lower_l/r`, `thigh_l/r`, `shin_l/r`）。
+## 內容結構
+- `index.html`：2.5D 沙盒主程式，已接駁 4 向企定（Idle）與 4 向 8 格跑步（Run）素材，並關閉多餘去背。
+- `assets/player/idle_down.png`、`idle_up.png`、`idle_left.png`、`idle_right.png`：已去背透明 PNG。
+- `assets/player/run_down.png`、`run_up.png`、`run_left.png`、`run_right.png`：已分格、去背並對齊腳底基準線嘅 8 格橫排 Sprite Sheet。
+
+## 啟動方式
+因瀏覽器對本機 `file://` 讀取圖片有安全限制，建議用本機伺服器或放上 GitHub Pages 開啟：
+- `python -m http.server 8080` 然後開 `http://localhost:8080`
+- 或直接將整個資料夾內容上傳至 GitHub Pages
+
+## 操作說明
+- **移動**：`WASD` / 方向鍵，或左下角虛擬方向掣
+- **互動**：行埋農舍、鐵匠舖或古井按 `E` 或點擊提示掣
+- **時間切換**：右上角切換「朝早 / 黃昏 / 夜晚」
