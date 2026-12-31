@@ -1,6 +1,5 @@
-# 始源（2.5D 冷兵器時代沙盒原型 · 角色版）
+# 始源 · 2D 骨骼動作與換裝測試器（rig-test）
 
 ## 內容
-- `index.html`：支援載入 `assets/` 入面 16 張獨立透明底角色精靈圖（4 方向 × 4 格行路循環），並保留安全 fallback。
-- `assets/`：`down_1.png`–`down_4.png`、`up_1.png`–`up_4.png`、`left_1.png`–`left_4.png`、`right_1.png`–`right_4.png`。
-- 解壓後直接用瀏覽器打開 `index.html`，或者成個資料夾上載去 GitHub Pages 即可試玩。
+- `rig-test.html`：用瀏覽器打開即可試拉關節滑桿、播放待機／行路／揮手／揮刀蓄力動畫、開關關節紅點（Pivot）、水平鏡像翻轉，同埋一鍵測試換膚效果。
+- `parts/`：已由正面拆件圖（`1000798256.jpg`）自動去底切出嘅 11 塊透明 PNG（`head`, `torso`, `pelvis`, `arm_upper_l/r`, `arm_lower_l/r`, `thigh_l/r`, `shin_l/r`）。
