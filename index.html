@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>始源 · 純黑底人物清晰測試 v2</title>
+  <title>始源 · 純黑底正面走路測試 v3</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -103,9 +103,9 @@
       <div class="panel">
         <span>高度</span>
         <button class="step-btn" id="decBtn">-</button>
-        <input id="heightRange" type="range" min="32" max="360" step="1" value="120" />
+        <input id="heightRange" type="range" min="32" max="360" step="1" value="60" />
         <button class="step-btn" id="incBtn">+</button>
-        <span id="heightVal" style="min-width:44px;text-align:right;font-weight:600;color:#ffe2a8;">120px</span>
+        <span id="heightVal" style="min-width:44px;text-align:right;font-weight:600;color:#ffe2a8;">60px</span>
       </div>
     </div>
     <div class="hud-row">
@@ -154,7 +154,8 @@
       speed: 220,
       dir: 'down',
       walkAnim: 0,
-      spriteHeight: 120
+      stepPhase: 0,
+      spriteHeight: 60
     };
 
     function setHeight(v) {
@@ -168,22 +169,25 @@
     decBtn.addEventListener('click', () => setHeight(player.spriteHeight - 4));
     incBtn.addEventListener('click', () => setHeight(player.spriteHeight + 4));
 
+    // 4 向 idle + 正面走路 3 格循環（idle -> walk_a -> idle -> walk_b）
     const sources = {
-      down:  ['./idle_down.png',  './1000800647_2.png'],
-      up:    ['./idle_up.png',    './1000800648_2.png'],
-      left:  ['./idle_left.png',  './1000800649_2.png'],
-      right: ['./idle_right.png', './1000800650_2.png']
+      down:   ['./idle_down.png',  './1000800879.png', './1000800647_2.png'],
+      up:     ['./idle_up.png',    './1000800648_2.png'],
+      left:   ['./idle_left.png',  './1000800649_2.png'],
+      right:  ['./idle_right.png', './1000800650_2.png'],
+      walk_a: ['./walk_down_a.png', './1000800893.png'],
+      walk_b: ['./walk_down_b.png', './1000800894.png']
     };
-    const sprites = { down: null, up: null, left: null, right: null };
+    const sprites = { down: null, up: null, left: null, right: null, walk_a: null, walk_b: null };
 
-    function loadDir(dir) {
+    function loadKey(key) {
       return new Promise(resolve => {
-        const list = sources[dir];
+        const list = sources[key];
         let i = 0;
         function next() {
           if (i >= list.length) return resolve(false);
           const img = new Image();
-          img.onload = () => { sprites[dir] = img; resolve(true); };
+          img.onload = () => { sprites[key] = img; resolve(true); };
           img.onerror = next;
           img.src = list[i++];
         }
@@ -191,9 +195,9 @@
       });
     }
 
-    Promise.all(['down', 'up', 'left', 'right'].map(loadDir)).then(res => {
-      const dirs = ['down', 'up', 'left', 'right'].filter((_, idx) => res[idx]);
-      statusEl.textContent = dirs.length ? `已載入：${dirs.join(', ')}` : '未搵到單張 PNG';
+    Promise.all(Object.keys(sources).map(loadKey)).then(res => {
+      const keysLoaded = Object.keys(sources).filter((_, idx) => res[idx]);
+      statusEl.textContent = keysLoaded.length ? `已載入：${keysLoaded.join(', ')}` : '未搵到單張 PNG';
     });
 
     const keys = {};
@@ -209,6 +213,8 @@
       btn.addEventListener('pointercancel', e => { e.preventDefault(); dpad[d] = false; });
     });
 
+    const walkSequence = ['idle', 'walk_a', 'idle', 'walk_b'];
+
     function update(dt) {
       let dx = 0, dy = 0;
       if (keys['w'] || keys['arrowup'] || dpad.up) dy -= 1;
@@ -223,7 +229,7 @@
         player.y = Math.max(120, Math.min(H - 20, player.y + dy * player.speed * dt));
         if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left';
         else player.dir = dy > 0 ? 'down' : 'up';
-        player.walkAnim += dt * 9;
+        player.walkAnim += dt * 11;
       } else {
         player.walkAnim = 0;
       }
@@ -233,10 +239,20 @@
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, W, H);
 
-      const img = sprites[player.dir] || sprites.down;
+      let activeKey = player.dir;
+      let frameName = 'idle';
+      if (player.walkAnim > 0 && player.dir === 'down') {
+        const idx = Math.floor(player.walkAnim) % walkSequence.length;
+        frameName = walkSequence[idx];
+        if (frameName === 'walk_a' && sprites.walk_a) activeKey = 'walk_a';
+        else if (frameName === 'walk_b' && sprites.walk_b) activeKey = 'walk_b';
+        else activeKey = 'down';
+      }
+
+      const img = sprites[activeKey] || sprites.down;
       if (!img) return;
 
-      const bob = player.walkAnim > 0 ? Math.abs(Math.sin(player.walkAnim)) * 4 : 0;
+      const bob = (player.walkAnim > 0 && player.dir !== 'down') ? Math.abs(Math.sin(player.walkAnim)) * 3 : 0;
       const drawH = player.spriteHeight;
       const drawW = drawH * (img.naturalWidth / img.naturalHeight);
       const drawX = player.x - drawW / 2;
@@ -255,7 +271,7 @@
       statsPanel.textContent =
         `顯示: ${Math.round(drawW)}×${drawH}px (實際 ${physW}×${physH}px @ DPR ${dpr.toFixed(1)})\n` +
         `原圖: ${img.naturalWidth}×${img.naturalHeight}px | 螢幕: ${W}×${H}px (${ratioPct}%)\n` +
-        `方向: ${player.dir} | 座標: (${Math.round(player.x)}, ${Math.round(player.y)})`;
+        `方向: ${player.dir} | 格數: ${frameName} | 座標: (${Math.round(player.x)}, ${Math.round(player.y)})`;
     }
 
     let last = performance.now();
