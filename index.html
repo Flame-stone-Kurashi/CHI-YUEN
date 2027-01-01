@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>始源 · 純黑底正面走路測試 v4</title>
+  <title>始源 · 純黑底正面走路測試 v5</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -169,7 +169,7 @@
     decBtn.addEventListener('click', () => setHeight(player.spriteHeight - 4));
     incBtn.addEventListener('click', () => setHeight(player.spriteHeight + 4));
 
-    // 4 向 idle + 正面走路 3 格循環（idle -> walk_a -> idle -> walk_b）
+    // 4 向 idle + 正面走路 2 格循環（walk_a -> walk_b）
     const sources = {
       down:   ['./idle_down.png',  './1000800879.png', './1000800647_2.png'],
       up:     ['./idle_up.png',    './1000800648_2.png'],
@@ -213,7 +213,7 @@
       btn.addEventListener('pointercancel', e => { e.preventDefault(); dpad[d] = false; });
     });
 
-    const walkSequence = ['idle', 'walk_a', 'idle', 'walk_b'];
+    const walkSequence = ['walk_a', 'walk_b'];
 
     function update(dt) {
       let dx = 0, dy = 0;
