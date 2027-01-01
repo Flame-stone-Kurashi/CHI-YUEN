@@ -31,8 +31,10 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
+      gap: 12px;
       pointer-events: none;
       z-index: 10;
+      flex-wrap: wrap;
     }
     .panel {
       background: rgba(20, 22, 24, 0.72);
@@ -52,10 +54,27 @@
       font-size: 12px;
       color: #cfc6b4;
     }
+    .controls-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
     .time-controls {
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+    .scale-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #e6dcc8;
+    }
+    .scale-row input[type="range"] {
+      width: 110px;
+      accent-color: #f2b85c;
     }
     .btn {
       background: rgba(255, 244, 220, 0.14);
@@ -136,13 +155,21 @@
   <div class="hud">
     <div class="panel">
       <div class="title">始源 · 無名小村（2.5D 原型）</div>
-      <div class="sub">WASD / 方向鍵移動 · 行埋建築按 E 互動</div>
+      <div class="sub" id="spriteStatus">WASD / 方向鍵移動 · 行埋建築按 E 互動 · 載入單張中…</div>
     </div>
-    <div class="panel time-controls">
-      <span id="clockLabel" style="font-size:13px; font-weight:600; margin-right:4px;">09:00 朝早</span>
-      <button class="btn active" data-time="morning">朝早</button>
-      <button class="btn" data-time="dusk">黃昏</button>
-      <button class="btn" data-time="night">夜晚</button>
+    <div class="controls-stack">
+      <div class="panel time-controls">
+        <span id="clockLabel" style="font-size:13px; font-weight:600; margin-right:4px;">09:00 朝早</span>
+        <button class="btn active" data-time="morning">朝早</button>
+        <button class="btn" data-time="dusk">黃昏</button>
+        <button class="btn" data-time="night">夜晚</button>
+      </div>
+      <div class="panel scale-row">
+        <span>角色高度</span>
+        <input id="spriteHeightRange" type="range" min="72" max="170" value="118" />
+        <span id="spriteHeightVal">118px</span>
+        <button class="btn" id="toggleAnchorBtn" title="顯示腳底錨點線">錨點</button>
+      </div>
     </div>
   </div>
 
@@ -161,6 +188,10 @@
     const promptEl = document.getElementById('prompt');
     const toastEl = document.getElementById('toast');
     const clockLabel = document.getElementById('clockLabel');
+    const spriteStatusEl = document.getElementById('spriteStatus');
+    const spriteHeightRange = document.getElementById('spriteHeightRange');
+    const spriteHeightVal = document.getElementById('spriteHeightVal');
+    const toggleAnchorBtn = document.getElementById('toggleAnchorBtn');
 
     let W = canvas.width = window.innerWidth;
     let H = canvas.height = window.innerHeight;
@@ -169,12 +200,10 @@
       H = canvas.height = window.innerHeight;
     });
 
-    // 世界大小
     const WORLD_W = 1600;
     const WORLD_H = 1100;
 
-    // 時間模式
-    let timeMode = 'morning'; // morning | dusk | night
+    let timeMode = 'morning';
     const timeLabels = {
       morning: '09:00 朝早',
       dusk: '17:30 黃昏',
@@ -190,94 +219,114 @@
       });
     });
 
-    // 主角素材設定（已接駁 assets/player/*.png）
-    const SPRITE_CONFIG = {
-      autoKeyLight: false,    // ZIP 內嘅 PNG 已經去背及對齊腳底
-      lightThreshold: 235,
-      runFrames: 8,
-      runFps: 12,
-      renderHeight: 56,      // 手機／桌面 2.5D 顯示高度（可按喜好改 96~140）
-      paths: {
-        idle: {
-          down:  'assets/player/idle_down.png',
-          up:    'assets/player/idle_up.png',
-          left:  'assets/player/idle_left.png',
-          right: 'assets/player/idle_right.png'
-        },
-        run: {
-          down:  'assets/player/run_down.png',
-          up:    'assets/player/run_up.png',
-          left:  'assets/player/run_left.png',
-          right: 'assets/player/run_right.png'
-        }
-      }
-    };
-
-    const sprites = { idle: {}, run: {} };
-
-    function processSpriteImage(rawImg, frames) {
-      const w = rawImg.naturalWidth;
-      const h = rawImg.naturalHeight;
-      const off = document.createElement('canvas');
-      off.width = w;
-      off.height = h;
-      const octx = off.getContext('2d');
-      octx.drawImage(rawImg, 0, 0);
-
-      if (SPRITE_CONFIG.autoKeyLight) {
-        const imgData = octx.getImageData(0, 0, w, h);
-        const d = imgData.data;
-        const th = SPRITE_CONFIG.lightThreshold;
-        for (let i = 0; i < d.length; i += 4) {
-          const r = d[i], g = d[i + 1], b = d[i + 2];
-          if (r >= th && g >= th && b >= th && Math.max(r, g, b) - Math.min(r, g, b) < 28) {
-            d[i + 3] = 0;
-          }
-        }
-        octx.putImageData(imgData, 0, 0);
-      }
-
-      // 等寬格仔直接切（已對齊腳底基準線），保留每格中心穩定
-      const cellW = w / frames;
-      const frameBoxes = [];
-      for (let f = 0; f < frames; f++) {
-        frameBoxes.push({
-          sx: Math.round(f * cellW),
-          sy: 0,
-          sw: Math.round(cellW),
-          sh: h
-        });
-      }
-      return { canvas: off, frames: frameBoxes, ready: true };
-    }
-
-    function loadSprite(state, dir, url, frames) {
-      const img = new Image();
-      img.onload = () => {
-        sprites[state][dir] = processSpriteImage(img, frames);
-      };
-      img.onerror = () => {
-        sprites[state][dir] = { ready: false };
-      };
-      img.src = url;
-    }
-
-    ['down', 'up', 'left', 'right'].forEach(dir => {
-      loadSprite('idle', dir, SPRITE_CONFIG.paths.idle[dir], 1);
-      loadSprite('run', dir, SPRITE_CONFIG.paths.run[dir], SPRITE_CONFIG.runFrames);
-    });
-
-    // 玩家
     const player = {
       x: 780,
       y: 620,
-      r: 9,
+      r: 14,
       speed: 210,
       dir: 'down',
-      moving: false,
-      animTimer: 0,
-      frameIndex: 0
+      walkAnim: 0,
+      spriteHeight: 118,
+      showAnchor: false
     };
+
+    spriteHeightRange.addEventListener('input', () => {
+      player.spriteHeight = Number(spriteHeightRange.value);
+      spriteHeightVal.textContent = `${player.spriteHeight}px`;
+    });
+
+    toggleAnchorBtn.addEventListener('click', () => {
+      player.showAnchor = !player.showAnchor;
+      toggleAnchorBtn.classList.toggle('active', player.showAnchor);
+    });
+
+    // 單張獨立 PNG 載入器（支援 idle_<dir>.png 與原本檔名 fallback，唔做色鍵去背）
+    const spriteSources = {
+      down:  ['./idle_down.png',  './assets/idle_down.png',  './1000800647_2.png', './assets/1000800647_2.png'],
+      up:    ['./idle_up.png',    './assets/idle_up.png',    './1000800648_2.png', './assets/1000800648_2.png'],
+      left:  ['./idle_left.png',  './assets/idle_left.png',  './1000800649_2.png', './assets/1000800649_2.png'],
+      right: ['./idle_right.png', './assets/idle_right.png', './1000800650_2.png', './assets/1000800650_2.png']
+    };
+
+    const trimmedSprites = {
+      down: null,
+      up: null,
+      left: null,
+      right: null
+    };
+
+    function trimAndSoftCleanWhiteEdge(img) {
+      const off = document.createElement('canvas');
+      off.width = img.naturalWidth;
+      off.height = img.naturalHeight;
+      const octx = off.getContext('2d');
+      octx.drawImage(img, 0, 0);
+
+      const imageData = octx.getImageData(0, 0, off.width, off.height);
+      const data = imageData.data;
+
+      // 只清近純白背景殘留（唔用 chroma key 掃描整張）
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        if (a > 0 && r > 248 && g > 248 && b > 248) {
+          data[i + 3] = 0;
+        }
+      }
+      octx.putImageData(imageData, 0, 0);
+
+      // 裁切透明外框，令腳底基準線可控
+      let minX = off.width, minY = off.height, maxX = -1, maxY = -1;
+      for (let y = 0; y < off.height; y++) {
+        for (let x = 0; x < off.width; x++) {
+          if (data[(y * off.width + x) * 4 + 3] > 12) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < minX || maxY < minY) return off;
+
+      const cropW = maxX - minX + 1;
+      const cropH = maxY - minY + 1;
+      const out = document.createElement('canvas');
+      out.width = cropW;
+      out.height = cropH;
+      out.getContext('2d').drawImage(off, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+      return out;
+    }
+
+    function loadSpriteDir(dir) {
+      return new Promise(resolve => {
+        const candidates = spriteSources[dir];
+        let idx = 0;
+        function tryNext() {
+          if (idx >= candidates.length) {
+            resolve({ dir, ok: false, path: null });
+            return;
+          }
+          const src = candidates[idx++];
+          const img = new Image();
+          img.onload = () => {
+            trimmedSprites[dir] = trimAndSoftCleanWhiteEdge(img);
+            resolve({ dir, ok: true, path: src });
+          };
+          img.onerror = tryNext;
+          img.src = src;
+        }
+        tryNext();
+      });
+    }
+
+    Promise.all(['down', 'up', 'left', 'right'].map(loadSpriteDir)).then(results => {
+      const loaded = results.filter(r => r.ok).map(r => r.dir);
+      if (loaded.length === 0) {
+        spriteStatusEl.textContent = 'WASD / 方向鍵移動 · 未搵到單張 PNG（暫用占位小人）';
+      } else {
+        spriteStatusEl.textContent = `WASD / 方向鍵移動 · 已載入單張：${loaded.join(', ')}`;
+      }
+    });
 
     // 鍵盤與虛擬掣
     const keys = {};
@@ -298,19 +347,16 @@
       btn.addEventListener('pointercancel', end);
     });
 
-    // 農田區域（可行過）
     const farms = [
       { x: 180, y: 580, w: 280, h: 170 },
       { x: 180, y: 790, w: 280, h: 150 }
     ];
 
-    // 泥路
     const roads = [
       { x: 0, y: 520, w: WORLD_W, h: 76 },
       { x: 740, y: 0, w: 80, h: WORLD_H }
     ];
 
-    // 2.5D 物件（含碰撞盒與互動資訊）
     const props = [
       {
         type: 'house', name: '自家農舍',
@@ -390,18 +436,9 @@
 
         if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left';
         else player.dir = dy > 0 ? 'down' : 'up';
-
-        player.moving = true;
-        player.animTimer += dt;
-        const step = 1 / SPRITE_CONFIG.runFps;
-        if (player.animTimer >= step) {
-          player.animTimer -= step;
-          player.frameIndex = (player.frameIndex + 1) % SPRITE_CONFIG.runFrames;
-        }
+        player.walkAnim += dt * 9;
       } else {
-        player.moving = false;
-        player.animTimer = 0;
-        player.frameIndex = 0;
+        player.walkAnim = 0;
       }
 
       activeInteractable = null;
@@ -508,33 +545,45 @@
     }
 
     function drawPlayer() {
-      const { x, y, dir, moving, frameIndex } = player;
-      // 腳底陰影
-      ctx.fillStyle = 'rgba(0,0,0,0.26)';
-      ctx.beginPath(); ctx.ellipse(x, y, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+      const { x, y, dir, walkAnim, spriteHeight } = player;
+      const bob = walkAnim > 0 ? Math.abs(Math.sin(walkAnim)) * 3.5 : 0;
 
-      const state = moving ? 'run' : 'idle';
-      const spr = sprites[state][dir]?.ready ? sprites[state][dir] : sprites.idle[dir];
+      // 腳底陰影（固定喺 y 錨點）
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, Math.max(16, spriteHeight * 0.16), Math.max(7, spriteHeight * 0.065), 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      if (spr && spr.ready) {
-        const box = spr.frames[frameIndex % spr.frames.length];
-        const dh = SPRITE_CONFIG.renderHeight;
-        const ratio = Math.max(box.sw / box.sh, 0.42);
-        const widthBoost = (dir === 'left' || dir === 'right') ? 1.32 : 1.15;
-        const dw = dh * ratio * widthBoost;
-        const drawH = dh * 0.92;
-        ctx.drawImage(spr.canvas, box.sx, box.sy, box.sw, box.sh, x - dw / 2, y - drawH, dw, drawH);
-        return;
+      const sprite = trimmedSprites[dir] || trimmedSprites.down;
+      if (sprite) {
+        const aspect = sprite.width / sprite.height;
+        const drawH = spriteHeight;
+        const drawW = drawH * aspect;
+        const drawX = x - drawW / 2;
+        const drawY = y - drawH - bob;
+        ctx.drawImage(sprite, drawX, drawY, drawW, drawH);
+      } else {
+        // 未有圖片時嘅占位小人
+        ctx.fillStyle = '#4a6b82';
+        ctx.fillRect(x - 10, y - 34 - bob, 20, 26);
+        ctx.fillStyle = '#f2cfb3';
+        ctx.beginPath(); ctx.arc(x, y - 44 - bob, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#2d241e';
+        ctx.beginPath(); ctx.arc(x, y - 47 - bob, 11, Math.PI, Math.PI * 2); ctx.fill();
       }
 
-      // 備用占位人（僅在圖片載入失敗時出現）
-      const bob = moving ? Math.abs(Math.sin(performance.now() * 0.012)) * 4 : 0;
-      ctx.fillStyle = '#4a6b82';
-      ctx.fillRect(x - 10, y - 34 - bob, 20, 26);
-      ctx.fillStyle = '#f2cfb3';
-      ctx.beginPath(); ctx.arc(x, y - 44 - bob, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#2d241e';
-      ctx.beginPath(); ctx.arc(x, y - 47 - bob, 11, Math.PI, Math.PI * 2); ctx.fill();
+      if (player.showAnchor) {
+        ctx.save();
+        ctx.strokeStyle = '#ff5c5c';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x - 28, y);
+        ctx.lineTo(x + 28, y);
+        ctx.moveTo(x, y - 10);
+        ctx.lineTo(x, y + 10);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     function draw() {
@@ -579,18 +628,22 @@
         const glowAlpha = timeMode === 'night' ? 0.28 : 0.14;
         for (const p of props) {
           if (p.light) {
-            const gx = p.x + 12, gy = p.y - 26;
+            const gx = p.x + 12;
+            const gy = p.y - 26;
             const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 110);
             g.addColorStop(0, `rgba(255, 204, 102, ${glowAlpha})`);
             g.addColorStop(1, 'rgba(255, 204, 102, 0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, 110, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(gx, gy, 110, 0, Math.PI * 2); ctx.fill();
           }
           if (p.type === 'smithy') {
-            const gx = p.x - 24, gy = p.y + p.h - 22;
+            const gx = p.x - 24;
+            const gy = p.y + p.h - 22;
             const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 95);
             g.addColorStop(0, `rgba(255, 130, 50, ${glowAlpha})`);
             g.addColorStop(1, 'rgba(255, 130, 50, 0)');
-            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, 95, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(gx, gy, 95, 0, Math.PI * 2); ctx.fill();
           }
         }
         ctx.restore();
