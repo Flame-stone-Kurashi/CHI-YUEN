@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>始源 · 純黑底人物清晰測試</title>
+  <title>始源 · 純黑底人物清晰測試 v2</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -21,22 +21,27 @@
     }
     .hud {
       position: fixed;
-      top: 14px;
-      left: 14px;
-      right: 14px;
+      top: 12px;
+      left: 12px;
+      right: 12px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 8px;
       pointer-events: none;
       z-index: 10;
     }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
     .panel {
-      background: rgba(18, 18, 18, 0.82);
+      background: rgba(18, 18, 18, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 10px;
-      padding: 8px 12px;
+      padding: 7px 11px;
       font-size: 12px;
       pointer-events: auto;
       display: flex;
@@ -44,8 +49,27 @@
       gap: 8px;
     }
     .panel input[type="range"] {
-      width: 110px;
+      width: 115px;
       accent-color: #f2b85c;
+    }
+    .step-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .step-btn:active {
+      background: rgba(242, 184, 92, 0.45);
+    }
+    .stats {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #d7ccb8;
+      line-height: 1.5;
+      white-space: pre-line;
     }
     .dpad {
       position: fixed;
@@ -74,11 +98,18 @@
   <canvas id="game"></canvas>
 
   <div class="hud">
-    <div class="panel" id="status">載入單張中…</div>
-    <div class="panel">
-      <span>高度</span>
-      <input id="heightRange" type="range" min="120" max="360" value="220" />
-      <span id="heightVal">220px</span>
+    <div class="hud-row">
+      <div class="panel" id="status">載入單張中…</div>
+      <div class="panel">
+        <span>高度</span>
+        <button class="step-btn" id="decBtn">-</button>
+        <input id="heightRange" type="range" min="32" max="360" step="1" value="120" />
+        <button class="step-btn" id="incBtn">+</button>
+        <span id="heightVal" style="min-width:44px;text-align:right;font-weight:600;color:#ffe2a8;">120px</span>
+      </div>
+    </div>
+    <div class="hud-row">
+      <div class="panel stats" id="statsPanel">數值計算中…</div>
     </div>
   </div>
 
@@ -94,6 +125,9 @@
     const statusEl = document.getElementById('status');
     const heightRange = document.getElementById('heightRange');
     const heightVal = document.getElementById('heightVal');
+    const decBtn = document.getElementById('decBtn');
+    const incBtn = document.getElementById('incBtn');
+    const statsPanel = document.getElementById('statsPanel');
 
     let W = window.innerWidth;
     let H = window.innerHeight;
@@ -116,17 +150,23 @@
 
     const player = {
       x: W / 2,
-      y: H * 0.68,
+      y: H * 0.62,
       speed: 220,
       dir: 'down',
       walkAnim: 0,
-      spriteHeight: 220
+      spriteHeight: 120
     };
 
-    heightRange.addEventListener('input', () => {
-      player.spriteHeight = Number(heightRange.value);
-      heightVal.textContent = `${player.spriteHeight}px`;
-    });
+    function setHeight(v) {
+      const clamped = Math.max(32, Math.min(360, Math.round(v)));
+      player.spriteHeight = clamped;
+      heightRange.value = clamped;
+      heightVal.textContent = `${clamped}px`;
+    }
+
+    heightRange.addEventListener('input', () => setHeight(Number(heightRange.value)));
+    decBtn.addEventListener('click', () => setHeight(player.spriteHeight - 4));
+    incBtn.addEventListener('click', () => setHeight(player.spriteHeight + 4));
 
     const sources = {
       down:  ['./idle_down.png',  './1000800647_2.png'],
@@ -204,10 +244,18 @@
 
       ctx.fillStyle = 'rgba(255,255,255,0.14)';
       ctx.beginPath();
-      ctx.ellipse(player.x, player.y, drawW * 0.22, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(player.x, player.y, drawW * 0.22, Math.max(3, drawH * 0.036), 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.drawImage(img, drawX, drawY, drawW, drawH);
+
+      const physW = Math.round(drawW * dpr);
+      const physH = Math.round(drawH * dpr);
+      const ratioPct = ((drawH / H) * 100).toFixed(1);
+      statsPanel.textContent =
+        `顯示: ${Math.round(drawW)}×${drawH}px (實際 ${physW}×${physH}px @ DPR ${dpr.toFixed(1)})\n` +
+        `原圖: ${img.naturalWidth}×${img.naturalHeight}px | 螢幕: ${W}×${H}px (${ratioPct}%)\n` +
+        `方向: ${player.dir} | 座標: (${Math.round(player.x)}, ${Math.round(player.y)})`;
     }
 
     let last = performance.now();
