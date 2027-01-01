@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>始源 · 純黑底正面走路測試 v3</title>
+  <title>始源 · 純黑底正面走路測試 v4</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -151,7 +151,7 @@
     const player = {
       x: W / 2,
       y: H * 0.62,
-      speed: 220,
+      speed: 147,
       dir: 'down',
       walkAnim: 0,
       stepPhase: 0,
@@ -229,7 +229,7 @@
         player.y = Math.max(120, Math.min(H - 20, player.y + dy * player.speed * dt));
         if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left';
         else player.dir = dy > 0 ? 'down' : 'up';
-        player.walkAnim += dt * 11;
+        player.walkAnim += dt * 7.3;
       } else {
         player.walkAnim = 0;
       }
