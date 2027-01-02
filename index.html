@@ -2,335 +2,405 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>始源 · 純黑底正面走路測試 v6</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>始源 v7 — 4向步行測試（無內置圖檔版）</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #000000;
-      color: #f4efe6;
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #eee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
       overflow: hidden;
-      height: 100vh;
       touch-action: none;
     }
-    canvas {
+    #stage {
       display: block;
-      width: 100vw;
-      height: 100vh;
-    }
-    .hud {
-      position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      pointer-events: none;
-      z-index: 10;
-    }
-    .hud-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      width: 100%;
+      height: 100%;
+      background: #000;
     }
     .panel {
-      background: rgba(18, 18, 18, 0.86);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 20;
+      background: rgba(18, 18, 18, 0.88);
+      border: 1px solid #333;
       border-radius: 10px;
-      padding: 7px 11px;
+      padding: 10px 12px;
       font-size: 12px;
-      pointer-events: auto;
+      line-height: 1.5;
+      max-width: min(320px, calc(100vw - 20px));
+    }
+    .panel summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #fff;
+      list-style: none;
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
     }
-    .panel input[type="range"] {
-      width: 115px;
-      accent-color: #f2b85c;
+    .panel summary::-webkit-details-marker { display: none; }
+    .panel-body {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #333;
+      display: grid;
+      gap: 8px;
     }
-    .step-btn {
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 6px;
-      padding: 2px 8px;
-      font-size: 13px;
-      cursor: pointer;
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .step-btn:active {
-      background: rgba(242, 184, 92, 0.45);
-    }
-    .stats {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    .row label { color: #ccc; white-space: nowrap; }
+    .row input[type="range"] { flex: 1; accent-color: #d9534f; }
+    .val { min-width: 44px; text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px 8px;
       font-size: 11px;
-      color: #d7ccb8;
-      line-height: 1.5;
-      white-space: pre-line;
+      color: #aaa;
+      background: #0d0d0d;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #262626;
+    }
+    .ok { color: #6ee7b7; }
+    .miss { color: #f87171; }
+    .hud {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 15;
+      background: rgba(18, 18, 18, 0.8);
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      line-height: 1.45;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
     }
     .dpad {
       position: fixed;
       bottom: 20px;
       left: 20px;
+      z-index: 20;
       display: grid;
-      grid-template-columns: repeat(3, 44px);
-      grid-template-rows: repeat(3, 44px);
-      gap: 4px;
-      z-index: 12;
-    }
-    .dpad button {
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 8px;
-      font-size: 16px;
+      grid-template-columns: 56px 56px 56px;
+      grid-template-rows: 56px 56px 56px;
+      gap: 6px;
       user-select: none;
     }
-    .dpad button:active {
-      background: rgba(242, 184, 92, 0.45);
+    .dpad button {
+      background: rgba(34, 34, 34, 0.78);
+      border: 1px solid #555;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 600;
+      touch-action: none;
     }
+    .dpad button:active, .dpad button.active {
+      background: rgba(217, 83, 79, 0.85);
+      border-color: #ff9c99;
+    }
+    .empty { visibility: hidden; }
   </style>
 </head>
 <body>
-  <canvas id="game"></canvas>
+  <canvas id="stage"></canvas>
 
-  <div class="hud">
-    <div class="hud-row">
-      <div class="panel" id="status">載入單張中…</div>
-      <div class="panel">
-        <span>高度</span>
-        <button class="step-btn" id="decBtn">-</button>
-        <input id="heightRange" type="range" min="32" max="360" step="1" value="60" />
-        <button class="step-btn" id="incBtn">+</button>
-        <span id="heightVal" style="min-width:44px;text-align:right;font-weight:600;color:#ffe2a8;">60px</span>
+  <details class="panel" open>
+    <summary>
+      <span>始源 v7 參數與載入狀態</span>
+      <span style="color:#999;font-size:11px;">[收合/展開]</span>
+    </summary>
+    <div class="panel-body">
+      <div class="row">
+        <label for="speed">移速 (px/s)</label>
+        <input id="speed" type="range" min="40" max="260" step="5" value="110" />
+        <span class="val" id="speedVal">110</span>
+      </div>
+      <div class="row">
+        <label for="fps">步頻 (格/秒)</label>
+        <input id="fps" type="range" min="2" max="12" step="0.5" value="5" />
+        <span class="val" id="fpsVal">5.0</span>
+      </div>
+      <div class="row">
+        <label for="size">顯示高度 (px)</label>
+        <input id="size" type="range" min="40" max="200" step="2" value="130" />
+        <span class="val" id="sizeVal">130</span>
+      </div>
+      <div class="status-grid" id="statusGrid"></div>
+      <div style="font-size:11px;color:#888;">
+        * 提示：缺圖時自動 fallback 用該方向 idle 頂住，絕不使用水平鏡像。
       </div>
     </div>
-    <div class="hud-row">
-      <div class="panel" style="flex-direction:column;align-items:stretch;gap:6px;">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="min-width:48px;">移速</span>
-          <button class="step-btn" id="speedDecBtn">-</button>
-          <input id="speedRange" type="range" min="40" max="400" step="1" value="147" />
-          <button class="step-btn" id="speedIncBtn">+</button>
-          <span id="speedVal" style="min-width:52px;text-align:right;font-weight:600;color:#ffe2a8;">147</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="min-width:48px;">步頻</span>
-          <button class="step-btn" id="animDecBtn">-</button>
-          <input id="animRange" type="range" min="1" max="20" step="0.5" value="7.3" />
-          <button class="step-btn" id="animIncBtn">+</button>
-          <span id="animVal" style="min-width:52px;text-align:right;font-weight:600;color:#ffe2a8;">7.3</span>
-        </div>
-      </div>
-    </div>
-    <div class="hud-row">
-      <div class="panel stats" id="statsPanel">數值計算中…</div>
-    </div>
+  </details>
+
+  <div class="hud" id="hud">
+    <div>方向：<span id="hudDir">down</span> | 狀態：<span id="hudState">idle</span></div>
+    <div>座標：(<span id="hudX">0</span>, <span id="hudY">0</span>)</div>
+    <div>DPR：<span id="hudDpr">1</span></div>
   </div>
 
-  <div class="dpad">
-    <div></div><button data-dir="up">▲</button><div></div>
-    <button data-dir="left">◄</button><div></div><button data-dir="right">►</button>
-    <div></div><button data-dir="down">▼</button><div></div>
+  <div class="dpad" aria-label="方向掣">
+    <div class="empty"></div>
+    <button data-dir="up" aria-label="上">▲</button>
+    <div class="empty"></div>
+    <button data-dir="left" aria-label="左">◀</button>
+    <div class="empty"></div>
+    <button data-dir="right" aria-label="右">▶</button>
+    <div class="empty"></div>
+    <button data-dir="down" aria-label="下">▼</button>
+    <div class="empty"></div>
   </div>
 
   <script>
-    const canvas = document.getElementById('game');
-    const ctx = canvas.getContext('2d');
-    const statusEl = document.getElementById('status');
-    const heightRange = document.getElementById('heightRange');
-    const heightVal = document.getElementById('heightVal');
-    const decBtn = document.getElementById('decBtn');
-    const incBtn = document.getElementById('incBtn');
-    const statsPanel = document.getElementById('statsPanel');
+    (() => {
+      const ASSETS = {
+        down:  { idle: 'idle_down.png',  walkA: 'walk_down_a.png',  walkB: 'walk_down_b.png' },
+        up:    { idle: 'idle_up.png',    walkA: 'walk_up_a.png',    walkB: 'walk_up_b.png' },
+        left:  { idle: 'idle_left.png',  walkA: 'walk_left_a.png',  walkB: 'walk_left_b.png' },
+        right: { idle: 'idle_right.png', walkA: 'walk_right_a.png', walkB: 'walk_right_b.png' }
+      };
 
-    let W = window.innerWidth;
-    let H = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const images = {};
+      const status = {};
 
-    function resize() {
-      W = window.innerWidth;
-      H = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 3);
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
-      canvas.style.width = `${W}px`;
-      canvas.style.height = `${H}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-    }
-    window.addEventListener('resize', resize);
-    resize();
+      function loadImg(filename) {
+        status[filename] = 'loading';
+        const img = new Image();
+        img.onload = () => {
+          images[filename] = img;
+          status[filename] = 'ok';
+          renderStatus();
+        };
+        img.onerror = () => {
+          status[filename] = 'miss';
+          renderStatus();
+        };
+        img.src = filename;
+      }
 
-    const speedRange = document.getElementById('speedRange');
-    const speedVal = document.getElementById('speedVal');
-    const speedDecBtn = document.getElementById('speedDecBtn');
-    const speedIncBtn = document.getElementById('speedIncBtn');
-    const animRange = document.getElementById('animRange');
-    const animVal = document.getElementById('animVal');
-    const animDecBtn = document.getElementById('animDecBtn');
-    const animIncBtn = document.getElementById('animIncBtn');
-
-    const player = {
-      x: W / 2,
-      y: H * 0.62,
-      speed: 147,
-      animSpeed: 7.3,
-      dir: 'down',
-      walkAnim: 0,
-      stepPhase: 0,
-      spriteHeight: 60
-    };
-
-    function setSpeed(v) {
-      const clamped = Math.max(40, Math.min(400, Math.round(v)));
-      player.speed = clamped;
-      speedRange.value = clamped;
-      speedVal.textContent = `${clamped}`;
-    }
-    speedRange.addEventListener('input', () => setSpeed(Number(speedRange.value)));
-    speedDecBtn.addEventListener('click', () => setSpeed(player.speed - 10));
-    speedIncBtn.addEventListener('click', () => setSpeed(player.speed + 10));
-
-    function setAnimSpeed(v) {
-      const clamped = Math.max(1, Math.min(20, Math.round(v * 2) / 2));
-      player.animSpeed = clamped;
-      animRange.value = clamped;
-      animVal.textContent = `${clamped.toFixed(1)}`;
-    }
-    animRange.addEventListener('input', () => setAnimSpeed(Number(animRange.value)));
-    animDecBtn.addEventListener('click', () => setAnimSpeed(player.animSpeed - 0.5));
-    animIncBtn.addEventListener('click', () => setAnimSpeed(player.animSpeed + 0.5));
-
-    function setHeight(v) {
-      const clamped = Math.max(32, Math.min(360, Math.round(v)));
-      player.spriteHeight = clamped;
-      heightRange.value = clamped;
-      heightVal.textContent = `${clamped}px`;
-    }
-
-    heightRange.addEventListener('input', () => setHeight(Number(heightRange.value)));
-    decBtn.addEventListener('click', () => setHeight(player.spriteHeight - 4));
-    incBtn.addEventListener('click', () => setHeight(player.spriteHeight + 4));
-
-    // 4 向 idle + 正面走路 2 格循環（walk_a -> walk_b）
-    const sources = {
-      down:   ['./idle_down.png',  './1000800879.png', './1000800647_2.png'],
-      up:     ['./idle_up.png',    './1000800648_2.png'],
-      left:   ['./idle_left.png',  './1000800649_2.png'],
-      right:  ['./idle_right.png', './1000800650_2.png'],
-      walk_a: ['./walk_down_a.png', './1000800893.png'],
-      walk_b: ['./walk_down_b.png', './1000800894.png']
-    };
-    const sprites = { down: null, up: null, left: null, right: null, walk_a: null, walk_b: null };
-
-    function loadKey(key) {
-      return new Promise(resolve => {
-        const list = sources[key];
-        let i = 0;
-        function next() {
-          if (i >= list.length) return resolve(false);
-          const img = new Image();
-          img.onload = () => { sprites[key] = img; resolve(true); };
-          img.onerror = next;
-          img.src = list[i++];
-        }
-        next();
+      Object.values(ASSETS).forEach(group => {
+        loadImg(group.idle);
+        loadImg(group.walkA);
+        loadImg(group.walkB);
       });
-    }
 
-    Promise.all(Object.keys(sources).map(loadKey)).then(res => {
-      const keysLoaded = Object.keys(sources).filter((_, idx) => res[idx]);
-      statusEl.textContent = keysLoaded.length ? `已載入：${keysLoaded.join(', ')}` : '未搵到單張 PNG';
-    });
-
-    const keys = {};
-    window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
-    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
-
-    const dpad = { up: false, down: false, left: false, right: false };
-    document.querySelectorAll('.dpad button').forEach(btn => {
-      const d = btn.dataset.dir;
-      btn.addEventListener('pointerdown', e => { e.preventDefault(); dpad[d] = true; });
-      btn.addEventListener('pointerup', e => { e.preventDefault(); dpad[d] = false; });
-      btn.addEventListener('pointerleave', e => { e.preventDefault(); dpad[d] = false; });
-      btn.addEventListener('pointercancel', e => { e.preventDefault(); dpad[d] = false; });
-    });
-
-    const walkSequence = ['walk_a', 'walk_b'];
-
-    function update(dt) {
-      let dx = 0, dy = 0;
-      if (keys['w'] || keys['arrowup'] || dpad.up) dy -= 1;
-      if (keys['s'] || keys['arrowdown'] || dpad.down) dy += 1;
-      if (keys['a'] || keys['arrowleft'] || dpad.left) dx -= 1;
-      if (keys['d'] || keys['arrowright'] || dpad.right) dx += 1;
-
-      if (dx || dy) {
-        const len = Math.hypot(dx, dy);
-        dx /= len; dy /= len;
-        player.x = Math.max(40, Math.min(W - 40, player.x + dx * player.speed * dt));
-        player.y = Math.max(120, Math.min(H - 20, player.y + dy * player.speed * dt));
-        if (Math.abs(dx) > Math.abs(dy)) player.dir = dx > 0 ? 'right' : 'left';
-        else player.dir = dy > 0 ? 'down' : 'up';
-        player.walkAnim += dt * player.animSpeed;
-      } else {
-        player.walkAnim = 0;
+      const statusGrid = document.getElementById('statusGrid');
+      function renderStatus() {
+        const order = Object.values(ASSETS).flatMap(g => [g.idle, g.walkA, g.walkB]);
+        statusGrid.innerHTML = order.map(name => {
+          const st = status[name];
+          const cls = st === 'ok' ? 'ok' : (st === 'miss' ? 'miss' : '');
+          const label = st === 'ok' ? '✓' : (st === 'miss' ? '缺' : '…');
+          return `<div class="${cls}">${label} ${name}</div>`;
+        }).join('');
       }
-    }
+      renderStatus();
 
-    function draw() {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, W, H);
+      const canvas = document.getElementById('stage');
+      const ctx = canvas.getContext('2d');
+      let vw = 0, vh = 0, dpr = 1;
 
-      let activeKey = player.dir;
-      let frameName = 'idle';
-      if (player.walkAnim > 0 && player.dir === 'down') {
-        const idx = Math.floor(player.walkAnim) % walkSequence.length;
-        frameName = walkSequence[idx];
-        if (frameName === 'walk_a' && sprites.walk_a) activeKey = 'walk_a';
-        else if (frameName === 'walk_b' && sprites.walk_b) activeKey = 'walk_b';
-        else activeKey = 'down';
+      const state = {
+        x: 0,
+        y: 0,
+        dir: 'down',
+        moving: false,
+        frameTimer: 0,
+        frameIndex: 0, // 0 = walkA, 1 = walkB
+        speed: 110,
+        fps: 5,
+        displayH: 130
+      };
+
+      function resize() {
+        dpr = window.devicePixelRatio || 1;
+        vw = window.innerWidth;
+        vh = window.innerHeight;
+        canvas.width = Math.round(vw * dpr);
+        canvas.height = Math.round(vh * dpr);
+        canvas.style.width = vw + 'px';
+        canvas.style.height = vh + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (state.x === 0 && state.y === 0) {
+          state.x = vw / 2;
+          state.y = vh / 2;
+        }
+        document.getElementById('hudDpr').textContent = dpr.toFixed(1);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // Controls
+      const speedEl = document.getElementById('speed');
+      const fpsEl = document.getElementById('fps');
+      const sizeEl = document.getElementById('size');
+      speedEl.addEventListener('input', () => {
+        state.speed = Number(speedEl.value);
+        document.getElementById('speedVal').textContent = state.speed;
+      });
+      fpsEl.addEventListener('input', () => {
+        state.fps = Number(fpsEl.value);
+        document.getElementById('fpsVal').textContent = state.fps.toFixed(1);
+      });
+      sizeEl.addEventListener('input', () => {
+        state.displayH = Number(sizeEl.value);
+        document.getElementById('sizeVal').textContent = state.displayH;
+      });
+
+      const held = new Set();
+      function updateDirFromInput() {
+        if (held.size === 0) {
+          state.moving = false;
+          state.frameTimer = 0;
+          state.frameIndex = 0;
+          return;
+        }
+        state.moving = true;
+        const arr = Array.from(held);
+        state.dir = arr[arr.length - 1];
       }
 
-      const img = sprites[activeKey] || sprites.down;
-      if (!img) return;
+      const keyMap = {
+        ArrowUp: 'up', w: 'up', W: 'up',
+        ArrowDown: 'down', s: 'down', S: 'down',
+        ArrowLeft: 'left', a: 'left', A: 'left',
+        ArrowRight: 'right', d: 'right', D: 'right'
+      };
+      window.addEventListener('keydown', e => {
+        const d = keyMap[e.key];
+        if (!d) return;
+        e.preventDefault();
+        held.add(d);
+        updateDirFromInput();
+      });
+      window.addEventListener('keyup', e => {
+        const d = keyMap[e.key];
+        if (!d) return;
+        held.delete(d);
+        updateDirFromInput();
+      });
 
-      const bob = (player.walkAnim > 0 && player.dir !== 'down') ? Math.abs(Math.sin(player.walkAnim)) * 3 : 0;
-      const drawH = player.spriteHeight;
-      const drawW = drawH * (img.naturalWidth / img.naturalHeight);
-      const drawX = player.x - drawW / 2;
-      const drawY = player.y - drawH - bob;
+      document.querySelectorAll('.dpad button[data-dir]').forEach(btn => {
+        const d = btn.dataset.dir;
+        const start = e => {
+          e.preventDefault();
+          btn.classList.add('active');
+          held.add(d);
+          updateDirFromInput();
+        };
+        const end = e => {
+          e.preventDefault();
+          btn.classList.remove('active');
+          held.delete(d);
+          updateDirFromInput();
+        };
+        btn.addEventListener('pointerdown', start);
+        btn.addEventListener('pointerup', end);
+        btn.addEventListener('pointercancel', end);
+        btn.addEventListener('pointerleave', end);
+      });
 
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.beginPath();
-      ctx.ellipse(player.x, player.y, drawW * 0.22, Math.max(3, drawH * 0.036), 0, 0, Math.PI * 2);
-      ctx.fill();
+      function pickSprite() {
+        const g = ASSETS[state.dir];
+        if (!state.moving) {
+          return { name: g.idle, img: images[g.idle] || null, label: 'idle' };
+        }
+        const preferred = state.frameIndex === 0 ? g.walkA : g.walkB;
+        const other = state.frameIndex === 0 ? g.walkB : g.walkA;
+        if (images[preferred]) {
+          return { name: preferred, img: images[preferred], label: state.frameIndex === 0 ? 'walk_a' : 'walk_b' };
+        }
+        if (images[other]) {
+          return { name: other, img: images[other], label: 'walk_alt' };
+        }
+        return { name: g.idle, img: images[g.idle] || null, label: 'idle(fallback)' };
+      }
 
-      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
 
-      const physW = Math.round(drawW * dpr);
-      const physH = Math.round(drawH * dpr);
-      const ratioPct = ((drawH / H) * 100).toFixed(1);
-      statsPanel.textContent =
-        `顯示: ${Math.round(drawW)}×${drawH}px (實際 ${physW}×${physH}px @ DPR ${dpr.toFixed(1)})\n` +
-        `原圖: ${img.naturalWidth}×${img.naturalHeight}px | 螢幕: ${W}×${H}px (${ratioPct}%)\n` +
-        `方向: ${player.dir} | 格數: ${frameName} | 座標: (${Math.round(player.x)}, ${Math.round(player.y)})\n移速: ${player.speed} px/s | 步頻: ${player.animSpeed.toFixed(1)} 格/s`;
-    }
+        if (state.moving) {
+          const step = state.speed * dt;
+          if (state.dir === 'up') state.y -= step;
+          if (state.dir === 'down') state.y += step;
+          if (state.dir === 'left') state.x -= step;
+          if (state.dir === 'right') state.x += step;
 
-    let last = performance.now();
-    function loop(now) {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      update(dt);
-      draw();
+          const pad = state.displayH * 0.5;
+          state.x = Math.max(pad, Math.min(vw - pad, state.x));
+          state.y = Math.max(pad, Math.min(vh - pad, state.y));
+
+          state.frameTimer += dt;
+          const interval = 1 / Math.max(0.5, state.fps);
+          if (state.frameTimer >= interval) {
+            state.frameTimer -= interval;
+            state.frameIndex = state.frameIndex === 0 ? 1 : 0;
+          }
+        }
+
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, vw, vh);
+
+        const picked = pickSprite();
+        if (picked.img) {
+          const ratio = picked.img.naturalWidth / Math.max(1, picked.img.naturalHeight);
+          const drawH = state.displayH;
+          const drawW = drawH * ratio;
+          ctx.drawImage(
+            picked.img,
+            Math.round(state.x - drawW / 2),
+            Math.round(state.y - drawH),
+            Math.round(drawW),
+            Math.round(drawH)
+          );
+        } else {
+          // Placeholder box when PNG is missing
+          const drawH = state.displayH;
+          const drawW = Math.round(drawH * 0.7);
+          const px = Math.round(state.x - drawW / 2);
+          const py = Math.round(state.y - drawH);
+          ctx.strokeStyle = '#666';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(px, py, drawW, drawH);
+          ctx.fillStyle = '#ccc';
+          ctx.font = '11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(picked.name, state.x, py + drawH / 2 - 4);
+          ctx.fillStyle = '#888';
+          ctx.fillText(`(${picked.label})`, state.x, py + drawH / 2 + 12);
+        }
+
+        // Foot anchor dot
+        ctx.fillStyle = '#d9534f';
+        ctx.beginPath();
+        ctx.arc(state.x, state.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        document.getElementById('hudDir').textContent = state.dir;
+        document.getElementById('hudState').textContent = picked.label;
+        document.getElementById('hudX').textContent = Math.round(state.x);
+        document.getElementById('hudY').textContent = Math.round(state.y);
+
+        requestAnimationFrame(loop);
+      }
       requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
+    })();
   </script>
 </body>
 </html>
