@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>始源 v7 — 4向步行測試（無內置圖檔版）</title>
+  <title>始源 v7.1 — 4向步行測試（左右 idle→a→idle→b）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -121,7 +121,7 @@
 
   <details class="panel" open>
     <summary>
-      <span>始源 v7 參數與載入狀態</span>
+      <span>始源 v7.1 參數與載入狀態</span>
       <span style="color:#999;font-size:11px;">[收合/展開]</span>
     </summary>
     <div class="panel-body">
@@ -142,7 +142,7 @@
       </div>
       <div class="status-grid" id="statusGrid"></div>
       <div style="font-size:11px;color:#888;">
-        * 提示：缺圖時自動 fallback 用該方向 idle 頂住，絕不使用水平鏡像。
+        * 上下：a → b 兩格循環；左右：idle → a → idle → b 四格循環。
       </div>
     </div>
   </details>
@@ -172,6 +172,13 @@
         up:    { idle: 'idle_up.png',    walkA: 'walk_up_a.png',    walkB: 'walk_up_b.png' },
         left:  { idle: 'idle_left.png',  walkA: 'walk_left_a.png',  walkB: 'walk_left_b.png' },
         right: { idle: 'idle_right.png', walkA: 'walk_right_a.png', walkB: 'walk_right_b.png' }
+      };
+
+      const SEQUENCES = {
+        down:  ['walkA', 'walkB'],
+        up:    ['walkA', 'walkB'],
+        left:  ['idle', 'walkA', 'idle', 'walkB'],
+        right: ['idle', 'walkA', 'idle', 'walkB']
       };
 
       const images = {};
@@ -220,7 +227,7 @@
         dir: 'down',
         moving: false,
         frameTimer: 0,
-        frameIndex: 0, // 0 = walkA, 1 = walkB
+        frameIndex: 0,
         speed: 110,
         fps: 5,
         displayH: 130
@@ -269,9 +276,14 @@
           state.frameIndex = 0;
           return;
         }
-        state.moving = true;
         const arr = Array.from(held);
-        state.dir = arr[arr.length - 1];
+        const nextDir = arr[arr.length - 1];
+        if (!state.moving || state.dir !== nextDir) {
+          state.frameTimer = 0;
+          state.frameIndex = 0;
+        }
+        state.moving = true;
+        state.dir = nextDir;
       }
 
       const keyMap = {
@@ -319,15 +331,20 @@
         if (!state.moving) {
           return { name: g.idle, img: images[g.idle] || null, label: 'idle' };
         }
-        const preferred = state.frameIndex === 0 ? g.walkA : g.walkB;
-        const other = state.frameIndex === 0 ? g.walkB : g.walkA;
+        const seq = SEQUENCES[state.dir];
+        const key = seq[state.frameIndex % seq.length];
+        const preferred = g[key];
         if (images[preferred]) {
-          return { name: preferred, img: images[preferred], label: state.frameIndex === 0 ? 'walk_a' : 'walk_b' };
+          const pretty = key === 'walkA' ? 'walk_a' : (key === 'walkB' ? 'walk_b' : 'idle');
+          return { name: preferred, img: images[preferred], label: `${pretty} (${(state.frameIndex % seq.length) + 1}/${seq.length})` };
         }
-        if (images[other]) {
-          return { name: other, img: images[other], label: 'walk_alt' };
+        const fallbacks = ['idle', 'walkA', 'walkB'].filter(k => k !== key);
+        for (const fk of fallbacks) {
+          if (images[g[fk]]) {
+            return { name: g[fk], img: images[g[fk]], label: `${fk}(fallback)` };
+          }
         }
-        return { name: g.idle, img: images[g.idle] || null, label: 'idle(fallback)' };
+        return { name: g.idle, img: null, label: 'missing' };
       }
 
       let last = performance.now();
@@ -346,11 +363,12 @@
           state.x = Math.max(pad, Math.min(vw - pad, state.x));
           state.y = Math.max(pad, Math.min(vh - pad, state.y));
 
+          const seq = SEQUENCES[state.dir];
           state.frameTimer += dt;
           const interval = 1 / Math.max(0.5, state.fps);
           if (state.frameTimer >= interval) {
             state.frameTimer -= interval;
-            state.frameIndex = state.frameIndex === 0 ? 1 : 0;
+            state.frameIndex = (state.frameIndex + 1) % seq.length;
           }
         }
 
@@ -370,7 +388,6 @@
             Math.round(drawH)
           );
         } else {
-          // Placeholder box when PNG is missing
           const drawH = state.displayH;
           const drawW = Math.round(drawH * 0.7);
           const px = Math.round(state.x - drawW / 2);
@@ -386,7 +403,6 @@
           ctx.fillText(`(${picked.label})`, state.x, py + drawH / 2 + 12);
         }
 
-        // Foot anchor dot
         ctx.fillStyle = '#d9534f';
         ctx.beginPath();
         ctx.arc(state.x, state.y, 2.5, 0, Math.PI * 2);
