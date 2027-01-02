@@ -3,348 +3,720 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>始源 v7.3 — 4向步行測試（全向 a→b）</title>
+  <title>始源 側面骨架拼裝器 v2.0 (單張 4x3 Sprite Sheet 直讀版)</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
-      background: #000;
+      background: #111;
       color: #eee;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
       overflow: hidden;
-      touch-action: none;
+      display: flex;
     }
-    #stage {
-      display: block;
-      width: 100%;
+    .sidebar {
+      width: 350px;
+      max-width: 46vw;
       height: 100%;
-      background: #000;
+      background: #181818;
+      border-right: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
-    .panel {
-      position: fixed;
-      top: 10px;
-      left: 10px;
-      z-index: 20;
-      background: rgba(18, 18, 18, 0.88);
-      border: 1px solid #333;
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 12px;
-      line-height: 1.5;
-      max-width: min(320px, calc(100vw - 20px));
+    .sidebar-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid #333;
+      background: #1f1f1f;
     }
-    .panel summary {
-      cursor: pointer;
+    .sidebar-header h1 {
+      font-size: 14px;
       font-weight: 600;
       color: #fff;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
     }
-    .panel summary::-webkit-details-marker { display: none; }
-    .panel-body {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid #333;
+    .sidebar-header p {
+      font-size: 11px;
+      color: #999;
+      margin-top: 3px;
+    }
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .section {
+      background: #141414;
+      border: 1px solid #2b2b2b;
+      border-radius: 8px;
+      padding: 10px;
       display: grid;
       gap: 8px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #ddd;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button, select, input[type="file"]::file-selector-button {
+      background: #282828;
+      color: #eee;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    button:hover, select:hover { background: #333; }
+    button.primary {
+      background: #c94a46;
+      border-color: #e06b67;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: #d9534f; }
+    button.active {
+      background: #2d5a4c;
+      border-color: #4aa387;
+      color: #fff;
     }
     .row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-    }
-    .row label { color: #ccc; white-space: nowrap; }
-    .row input[type="range"] { flex: 1; accent-color: #d9534f; }
-    .val { min-width: 44px; text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
-    .status-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 4px 8px;
       font-size: 11px;
-      color: #aaa;
-      background: #0d0d0d;
-      padding: 6px 8px;
-      border-radius: 6px;
-      border: 1px solid #262626;
     }
-    .ok { color: #6ee7b7; }
-    .miss { color: #f87171; }
+    .row label { color: #bbb; white-space: nowrap; }
+    .row input[type="range"] { flex: 1; accent-color: #d9534f; }
+    .row input[type="number"] {
+      width: 56px;
+      background: #222;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 4px;
+      padding: 2px 4px;
+      font-size: 11px;
+      text-align: right;
+    }
+    .val { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+    .part-list {
+      display: grid;
+      gap: 4px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+    .part-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 7px;
+      border-radius: 5px;
+      background: #1d1d1d;
+      border: 1px solid transparent;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .part-item:hover { border-color: #444; }
+    .part-item.selected {
+      background: #2a2020;
+      border-color: #d9534f;
+      color: #fff;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #333;
+      color: #aaa;
+    }
+    .badge.ok { background: #1e4035; color: #6ee7b7; }
+    .badge.miss { background: #451e1e; color: #f87171; }
+    .stage-wrap {
+      flex: 1;
+      position: relative;
+      background: #0a0a0a;
+      display: flex;
+      flex-direction: column;
+    }
+    #stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .sheet-preview-wrap {
+      position: relative;
+      width: 100%;
+      background: #0f0f0f;
+      border: 1px solid #333;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    #sheetPreview {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
     .hud {
-      position: fixed;
+      position: absolute;
       top: 10px;
       right: 10px;
-      z-index: 15;
-      background: rgba(18, 18, 18, 0.8);
+      background: rgba(20, 20, 20, 0.85);
       border: 1px solid #333;
       border-radius: 8px;
-      padding: 6px 10px;
+      padding: 7px 10px;
       font-size: 11px;
-      line-height: 1.45;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
+      line-height: 1.5;
       pointer-events: none;
     }
-    .dpad {
-      position: fixed;
-      bottom: 20px;
-      left: 20px;
-      z-index: 20;
-      display: grid;
-      grid-template-columns: 56px 56px 56px;
-      grid-template-rows: 56px 56px 56px;
-      gap: 6px;
-      user-select: none;
+    .hint {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      background: rgba(20, 20, 20, 0.8);
+      border: 1px solid #2c2c2c;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: #aaa;
+      pointer-events: none;
     }
-    .dpad button {
-      background: rgba(34, 34, 34, 0.78);
-      border: 1px solid #555;
-      border-radius: 12px;
-      color: #fff;
-      font-size: 20px;
-      font-weight: 600;
-      touch-action: none;
-    }
-    .dpad button:active, .dpad button.active {
-      background: rgba(217, 83, 79, 0.85);
-      border-color: #ff9c99;
-    }
-    .empty { visibility: hidden; }
   </style>
 </head>
 <body>
-  <canvas id="stage"></canvas>
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>始源 側面骨架拼裝器 v2.0</h1>
+      <p>單張 4×3 Sprite Sheet 直讀 · 免切 12 張 PNG</p>
+    </div>
 
-  <details class="panel" open>
-    <summary>
-      <span>始源 v7.3 參數與載入狀態</span>
-      <span style="color:#999;font-size:11px;">[收合/展開]</span>
-    </summary>
-    <div class="panel-body">
-      <div class="row">
-        <label for="speed">移速 (px/s)</label>
-        <input id="speed" type="range" min="40" max="260" step="5" value="110" />
-        <span class="val" id="speedVal">110</span>
+    <div class="sidebar-scroll">
+      <div class="section">
+        <div class="section-title">
+          <span>1. 載入 4×3 拆件圖 (Sprite Sheet)</span>
+          <span id="sheetStatus" class="badge miss">佔位</span>
+        </div>
+        <div class="btn-row">
+          <label style="display:inline-flex;align-items:center;cursor:pointer;">
+            <input id="sheetFileInput" type="file" accept="image/*" style="display:none;" />
+            <span style="background:#c94a46;border:1px solid #e06b67;color:#fff;font-weight:600;border-radius:6px;padding:5px 9px;font-size:11px;">選擇 4×3 PNG</span>
+          </label>
+          <button id="clearSheetBtn">用回佔位色塊</button>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="autoRemoveWhite" /> 自動去純白底 (RGB &gt; 245)</label>
+        </div>
+        <div class="sheet-preview-wrap">
+          <canvas id="sheetPreview" width="320" height="180"></canvas>
+        </div>
+        <div style="font-size:10px;color:#888;">
+          點擊上面 4×3 格位預覽，可直接切換選中部件。
+        </div>
       </div>
-      <div class="row">
-        <label for="fps">步頻 (格/秒)</label>
-        <input id="fps" type="range" min="2" max="12" step="0.5" value="5" />
-        <span class="val" id="fpsVal">5.0</span>
+
+      <div class="section">
+        <div class="section-title">
+          <span>2. 動作播放</span>
+          <span id="frameIndicator" class="badge">Frame 1/2</span>
+        </div>
+        <div class="btn-row">
+          <button id="animIdle" class="active">idle</button>
+          <button id="animWalk">walk</button>
+          <button id="animRun">run</button>
+          <button id="playToggle" class="primary">播放</button>
+        </div>
+        <div class="row">
+          <label for="fpsInput">FPS</label>
+          <input id="fpsInput" type="range" min="1" max="16" step="1" value="6" />
+          <span class="val" id="fpsVal">6</span>
+        </div>
+        <div class="btn-row">
+          <button id="addFrameBtn">+ 新增影格</button>
+          <button id="dupFrameBtn">複製當前格</button>
+          <button id="delFrameBtn">刪除當前格</button>
+        </div>
+        <div class="btn-row" id="frameButtons"></div>
+        <div class="row">
+          <label for="torsoY">軀幹上下 (torsoY)</label>
+          <input id="torsoY" type="range" min="-25" max="25" step="1" value="0" />
+          <span class="val" id="torsoYVal">0</span>
+        </div>
+        <div class="row">
+          <label for="scaleRange">預覽縮放</label>
+          <input id="scaleRange" type="range" min="0.5" max="2.5" step="0.1" value="1.0" />
+          <span class="val" id="scaleVal">1.0x</span>
+        </div>
       </div>
-      <div class="row">
-        <label for="size">顯示高度 (px)</label>
-        <input id="size" type="range" min="40" max="200" step="2" value="130" />
-        <span class="val" id="sizeVal">130</span>
+
+      <div class="section">
+        <div class="section-title">
+          <span>3. 部件清單 (按層級由底至面)</span>
+        </div>
+        <div class="part-list" id="partList"></div>
       </div>
-      <div class="status-grid" id="statusGrid"></div>
-      <div style="font-size:11px;color:#888;">
-        * 全向（上／下／左／右）：統一採用 a → b 兩格循環。
+
+      <div class="section" id="inspector">
+        <div class="section-title">
+          <span>4. 調整選中部件：<span id="selPartName" style="color:#ff9c99;">head</span></span>
+          <span id="selCellInfo" class="badge">R0,C0</span>
+        </div>
+        <div class="row">
+          <label for="angleRange">角度 (°)</label>
+          <input id="angleRange" type="range" min="-180" max="180" step="1" value="0" />
+          <input id="angleNum" type="number" min="-180" max="180" value="0" />
+        </div>
+        <div class="row">
+          <label for="pivotX">Pivot X</label>
+          <input id="pivotX" type="range" min="0" max="300" step="1" value="120" />
+          <input id="pivotXNum" type="number" min="0" max="1000" value="120" />
+        </div>
+        <div class="row">
+          <label for="pivotY">Pivot Y</label>
+          <input id="pivotY" type="range" min="0" max="300" step="1" value="120" />
+          <input id="pivotYNum" type="number" min="0" max="1000" value="120" />
+        </div>
+        <div class="row">
+          <label for="offsetX">掛載 X</label>
+          <input id="offsetX" type="range" min="-160" max="160" step="1" value="0" />
+          <input id="offsetXNum" type="number" min="-400" max="400" value="0" />
+        </div>
+        <div class="row">
+          <label for="offsetY">掛載 Y</label>
+          <input id="offsetY" type="range" min="-160" max="160" step="1" value="0" />
+          <input id="offsetYNum" type="number" min="-400" max="400" value="0" />
+        </div>
+        <div class="row">
+          <label for="zInput">層級 Z</label>
+          <input id="zInput" type="range" min="0" max="15" step="1" value="5" />
+          <span class="val" id="zVal">5</span>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="showPivots" checked /> 顯示紅點樞紐 & 佔位框</label>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <span>5. 匯出／匯入 JSON</span>
+        </div>
+        <div class="btn-row">
+          <button id="exportJsonBtn" class="primary">匯出 shiyuan_sheet.json</button>
+          <label style="display:inline-flex;align-items:center;cursor:pointer;">
+            <input id="importJsonInput" type="file" accept=".json" style="display:none;" />
+            <span style="background:#282828;border:1px solid #444;border-radius:6px;padding:5px 9px;font-size:11px;">匯入 JSON</span>
+          </label>
+        </div>
       </div>
     </div>
-  </details>
+  </aside>
 
-  <div class="hud" id="hud">
-    <div>方向：<span id="hudDir">down</span> | 狀態：<span id="hudState">idle</span></div>
-    <div>座標：(<span id="hudX">0</span>, <span id="hudY">0</span>)</div>
-    <div>DPR：<span id="hudDpr">1</span></div>
-  </div>
-
-  <div class="dpad" aria-label="方向掣">
-    <div class="empty"></div>
-    <button data-dir="up" aria-label="上">▲</button>
-    <div class="empty"></div>
-    <button data-dir="left" aria-label="左">◀</button>
-    <div class="empty"></div>
-    <button data-dir="right" aria-label="右">▶</button>
-    <div class="empty"></div>
-    <button data-dir="down" aria-label="下">▼</button>
-    <div class="empty"></div>
-  </div>
+  <main class="stage-wrap">
+    <canvas id="stage"></canvas>
+    <div class="hud">
+      <div>模式：4×3 Sprite Sheet · 動作：<span id="hudAnim">idle</span></div>
+      <div>狀態：<span id="hudPlay">暫停</span> · 格數：<span id="hudFrame">1 / 2</span></div>
+    </div>
+    <div class="hint">
+      量產流程：將新角色嘅 4×3 拆件 PNG 經「選擇 4×3 PNG」讀入 → 自動按網格切出 12 個部件套用骨架 → 滿意後匯出 JSON。
+    </div>
+  </main>
 
   <script>
     (() => {
-      const ASSETS = {
-        down:  { idle: 'idle_down.png',  walkA: 'walk_down_a.png',  walkB: 'walk_down_b.png' },
-        up:    { idle: 'idle_up.png',    walkA: 'walk_up_a.png',    walkB: 'walk_up_b.png' },
-        left:  { idle: 'idle_left.png',  walkA: 'walk_left_a.png',  walkB: 'walk_left_b.png' },
-        right: { idle: 'idle_right.png', walkA: 'walk_right_a.png', walkB: 'walk_right_b.png' }
-      };
-
-      const SEQUENCES = {
-        down:  ['walkA', 'walkB'],
-        up:    ['walkA', 'walkB'],
-        left:  ['walkA', 'walkB'],
-        right: ['walkA', 'walkB']
-      };
-
-      const images = {};
-      const status = {};
-
-      function loadImg(filename) {
-        status[filename] = 'loading';
-        const img = new Image();
-        img.onload = () => {
-          images[filename] = img;
-          status[filename] = 'ok';
-          renderStatus();
-        };
-        img.onerror = () => {
-          status[filename] = 'miss';
-          renderStatus();
-        };
-        img.src = filename;
-      }
-
-      Object.values(ASSETS).forEach(group => {
-        loadImg(group.idle);
-        loadImg(group.walkA);
-        loadImg(group.walkB);
-      });
-
-      const statusGrid = document.getElementById('statusGrid');
-      function renderStatus() {
-        const order = Object.values(ASSETS).flatMap(g => [g.idle, g.walkA, g.walkB]);
-        statusGrid.innerHTML = order.map(name => {
-          const st = status[name];
-          const cls = st === 'ok' ? 'ok' : (st === 'miss' ? 'miss' : '');
-          const label = st === 'ok' ? '✓' : (st === 'miss' ? '缺' : '…');
-          return `<div class="${cls}">${label} ${name}</div>`;
-        }).join('');
-      }
-      renderStatus();
-
-      const canvas = document.getElementById('stage');
-      const ctx = canvas.getContext('2d');
-      let vw = 0, vh = 0, dpr = 1;
-
-      const state = {
-        x: 0,
-        y: 0,
-        dir: 'down',
-        moving: false,
-        frameTimer: 0,
-        frameIndex: 0,
-        speed: 110,
-        fps: 5,
-        displayH: 130
-      };
-
-      function resize() {
-        dpr = window.devicePixelRatio || 1;
-        vw = window.innerWidth;
-        vh = window.innerHeight;
-        canvas.width = Math.round(vw * dpr);
-        canvas.height = Math.round(vh * dpr);
-        canvas.style.width = vw + 'px';
-        canvas.style.height = vh + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (state.x === 0 && state.y === 0) {
-          state.x = vw / 2;
-          state.y = vh / 2;
-        }
-        document.getElementById('hudDpr').textContent = dpr.toFixed(1);
-      }
-      window.addEventListener('resize', resize);
-      resize();
-
-      // Controls
-      const speedEl = document.getElementById('speed');
-      const fpsEl = document.getElementById('fps');
-      const sizeEl = document.getElementById('size');
-      speedEl.addEventListener('input', () => {
-        state.speed = Number(speedEl.value);
-        document.getElementById('speedVal').textContent = state.speed;
-      });
-      fpsEl.addEventListener('input', () => {
-        state.fps = Number(fpsEl.value);
-        document.getElementById('fpsVal').textContent = state.fps.toFixed(1);
-      });
-      sizeEl.addEventListener('input', () => {
-        state.displayH = Number(sizeEl.value);
-        document.getElementById('sizeVal').textContent = state.displayH;
-      });
-
-      const held = new Set();
-      function updateDirFromInput() {
-        if (held.size === 0) {
-          state.moving = false;
-          state.frameTimer = 0;
-          state.frameIndex = 0;
-          return;
-        }
-        const arr = Array.from(held);
-        const nextDir = arr[arr.length - 1];
-        if (!state.moving || state.dir !== nextDir) {
-          state.frameTimer = 0;
-          state.frameIndex = 0;
-        }
-        state.moving = true;
-        state.dir = nextDir;
-      }
-
-      const keyMap = {
-        ArrowUp: 'up', w: 'up', W: 'up',
-        ArrowDown: 'down', s: 'down', S: 'down',
-        ArrowLeft: 'left', a: 'left', A: 'left',
-        ArrowRight: 'right', d: 'right', D: 'right'
-      };
-      window.addEventListener('keydown', e => {
-        const d = keyMap[e.key];
-        if (!d) return;
-        e.preventDefault();
-        held.add(d);
-        updateDirFromInput();
-      });
-      window.addEventListener('keyup', e => {
-        const d = keyMap[e.key];
-        if (!d) return;
-        held.delete(d);
-        updateDirFromInput();
-      });
-
-      document.querySelectorAll('.dpad button[data-dir]').forEach(btn => {
-        const d = btn.dataset.dir;
-        const start = e => {
-          e.preventDefault();
-          btn.classList.add('active');
-          held.add(d);
-          updateDirFromInput();
-        };
-        const end = e => {
-          e.preventDefault();
-          btn.classList.remove('active');
-          held.delete(d);
-          updateDirFromInput();
-        };
-        btn.addEventListener('pointerdown', start);
-        btn.addEventListener('pointerup', end);
-        btn.addEventListener('pointercancel', end);
-        btn.addEventListener('pointerleave', end);
-      });
-
-      function pickSprite() {
-        const g = ASSETS[state.dir];
-        if (!state.moving) {
-          return { name: g.idle, img: images[g.idle] || null, label: 'idle' };
-        }
-        const seq = SEQUENCES[state.dir];
-        const key = seq[state.frameIndex % seq.length];
-        const preferred = g[key];
-        if (images[preferred]) {
-          const pretty = key === 'walkA' ? 'walk_a' : (key === 'walkB' ? 'walk_b' : 'idle');
-          return { name: preferred, img: images[preferred], label: `${pretty} (${(state.frameIndex % seq.length) + 1}/${seq.length})` };
-        }
-        const fallbacks = ['idle', 'walkA', 'walkB'].filter(k => k !== key);
-        for (const fk of fallbacks) {
-          if (images[g[fk]]) {
-            return { name: g[fk], img: images[g[fk]], label: `${fk}(fallback)` };
+      const DEFAULT_DATA = {
+        character: "shiyuan",
+        facing: "right",
+        sheet: { cols: 4, rows: 3, file: "shiyuan_sheet_4x3.png" },
+        fps: 6,
+        parts: {
+          leg_back_upper:  { cell: [2, 0], parent: "torso",           pivot: [0.5, 0.25], offset: [-4, 26],  z: 1, w: 42, h: 56, color: "#4a3f35" },
+          leg_back_lower:  { cell: [2, 3], parent: "leg_back_upper",  pivot: [0.5, 0.18], offset: [0, 42],   z: 1, w: 38, h: 62, color: "#6b5d4d" },
+          arm_back_upper:  { cell: [1, 0], parent: "torso",           pivot: [0.35, 0.4], offset: [-8, -24], z: 2, w: 48, h: 32, color: "#9e8e7a" },
+          arm_back_lower:  { cell: [1, 3], parent: "arm_back_upper",  pivot: [0.22, 0.5], offset: [32, 0],   z: 2, w: 48, h: 28, color: "#d6a481" },
+          torso:           { cell: [0, 1], parent: null,              pivot: [0.5, 0.5],  offset: [0, 0],    z: 3, w: 68, h: 88, color: "#b5a48e" },
+          leg_front_upper: { cell: [2, 2], parent: "torso",           pivot: [0.5, 0.25], offset: [4, 26],   z: 4, w: 42, h: 56, color: "#5c4d40" },
+          leg_front_lower: { cell: [2, 1], parent: "leg_front_upper", pivot: [0.5, 0.18], offset: [0, 42],   z: 4, w: 38, h: 62, color: "#80705e" },
+          head:            { cell: [0, 0], parent: "torso",           pivot: [0.52, 0.82],offset: [2, -38],  z: 5, w: 72, h: 74, color: "#e5b899" },
+          patch_left:      { cell: [0, 2], parent: "torso",           pivot: [0.5, 0.5],  offset: [-6, -28], z: 6, w: 30, h: 22, color: "#9e4242", lockSide: "left" },
+          arm_front_upper: { cell: [1, 2], parent: "torso",           pivot: [0.35, 0.4], offset: [6, -24],  z: 7, w: 48, h: 32, color: "#c2b09a" },
+          arm_front_lower: { cell: [1, 1], parent: "arm_front_upper", pivot: [0.22, 0.5], offset: [32, 0],   z: 7, w: 48, h: 28, color: "#f0bfa0" },
+          axe:             { cell: [0, 3], parent: "arm_front_lower", pivot: [0.3, 0.72], offset: [30, 2],   z: 8, w: 54, h: 78, color: "#78848c", lockHand: "left" }
+        },
+        animations: {
+          idle: {
+            loop: true,
+            frames: [
+              { torsoOffset: [0, 0],  angles: { head: 0, arm_front_upper: 75, arm_back_upper: 82, axe: -30 } },
+              { torsoOffset: [0, -3], angles: { head: 2, arm_front_upper: 78, arm_back_upper: 80, axe: -26 } }
+            ]
+          },
+          walk: {
+            loop: true,
+            frames: [
+              { torsoOffset: [0, -2], angles: { leg_front_upper: -22, leg_front_lower: 10, leg_back_upper: 20, leg_back_lower: 14, arm_front_upper: 62, arm_back_upper: 105, axe: -28 } },
+              { torsoOffset: [0, 1],  angles: { leg_front_upper: 8,   leg_front_lower: 10, leg_back_upper: -10, leg_back_lower: 8, arm_front_upper: 92, arm_back_upper: 65,  axe: -20 } }
+            ]
+          },
+          run: {
+            loop: true,
+            frames: [
+              { torsoOffset: [0, -5], angles: { torso: 8, leg_front_upper: -40, leg_front_lower: 26, leg_back_upper: 34, leg_back_lower: 24, arm_front_upper: 48, arm_front_lower: -35, arm_back_upper: 120, axe: -36 } },
+              { torsoOffset: [0, 2],  angles: { torso: 6, leg_front_upper: 14,  leg_front_lower: 18, leg_back_upper: -20, leg_back_lower: 30, arm_front_upper: 105, arm_front_lower: -28, arm_back_upper: 55, axe: -18 } }
+            ]
           }
         }
-        return { name: g.idle, img: null, label: 'missing' };
+      };
+
+      let data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      let sheetCanvas = null;
+      let cellW = 120, cellH = 120;
+      let selectedPart = "head";
+      let currentAnim = "idle";
+      let currentFrame = 0;
+      let playing = false;
+      let playTimer = 0;
+      let showPivots = true;
+      let viewScale = 1.0;
+
+      const stage = document.getElementById("stage");
+      const ctx = stage.getContext("2d");
+      const preview = document.getElementById("sheetPreview");
+      const pctx = preview.getContext("2d");
+      let vw = 0, vh = 0;
+
+      function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = stage.getBoundingClientRect();
+        vw = rect.width;
+        vh = rect.height;
+        stage.width = Math.round(vw * dpr);
+        stage.height = Math.round(vh * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", resize);
+
+      function processSheetImage(img) {
+        const off = document.createElement("canvas");
+        off.width = img.width;
+        off.height = img.height;
+        const octx = off.getContext("2d");
+        octx.drawImage(img, 0, 0);
+
+        if (document.getElementById("autoRemoveWhite").checked) {
+          const imd = octx.getImageData(0, 0, off.width, off.height);
+          const d = imd.data;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245) {
+              d[i + 3] = 0;
+            }
+          }
+          octx.putImageData(imd, 0, 0);
+        }
+
+        sheetCanvas = off;
+        cellW = off.width / data.sheet.cols;
+        cellH = off.height / data.sheet.rows;
+        document.getElementById("sheetStatus").textContent = "已載入";
+        document.getElementById("sheetStatus").className = "badge ok";
+        drawSheetPreview();
+        syncInspector();
+      }
+
+      function drawSheetPreview() {
+        const pw = preview.width;
+        const ph = preview.height;
+        pctx.clearRect(0, 0, pw, ph);
+        pctx.fillStyle = "#161616";
+        pctx.fillRect(0, 0, pw, ph);
+
+        if (sheetCanvas) {
+          pctx.drawImage(sheetCanvas, 0, 0, pw, ph);
+        }
+
+        const cw = pw / data.sheet.cols;
+        const ch = ph / data.sheet.rows;
+
+        Object.entries(data.parts).forEach(([key, p]) => {
+          const [r, c] = p.cell;
+          const x = c * cw;
+          const y = r * ch;
+          if (!sheetCanvas) {
+            pctx.fillStyle = p.color || "#333";
+            pctx.globalAlpha = 0.65;
+            pctx.fillRect(x + 6, y + 6, cw - 12, ch - 12);
+            pctx.globalAlpha = 1;
+          }
+          pctx.strokeStyle = key === selectedPart ? "#ff4d4f" : "rgba(255,255,255,0.22)";
+          pctx.lineWidth = key === selectedPart ? 2 : 1;
+          pctx.strokeRect(x + 1, y + 1, cw - 2, ch - 2);
+
+          pctx.fillStyle = "rgba(0,0,0,0.65)";
+          pctx.fillRect(x + 2, y + 2, cw - 4, 14);
+          pctx.fillStyle = key === selectedPart ? "#ff9c99" : "#ddd";
+          pctx.font = "9px sans-serif";
+          pctx.fillText(key, x + 4, y + 12);
+        });
+      }
+
+      preview.addEventListener("click", e => {
+        const rect = preview.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const c = Math.floor((x / rect.width) * data.sheet.cols);
+        const r = Math.floor((y / rect.height) * data.sheet.rows);
+        const found = Object.entries(data.parts).find(([, p]) => p.cell[0] === r && p.cell[1] === c);
+        if (found) {
+          selectedPart = found[0];
+          renderPartList();
+          drawSheetPreview();
+          syncInspector();
+        }
+      });
+
+      document.getElementById("sheetFileInput").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          processSheetImage(img);
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      });
+
+      document.getElementById("clearSheetBtn").addEventListener("click", () => {
+        sheetCanvas = null;
+        document.getElementById("sheetStatus").textContent = "佔位";
+        document.getElementById("sheetStatus").className = "badge miss";
+        drawSheetPreview();
+      });
+
+      function renderPartList() {
+        const listEl = document.getElementById("partList");
+        const entries = Object.entries(data.parts).sort((a, b) => a[1].z - b[1].z);
+        listEl.innerHTML = entries.map(([key, p]) => {
+          const sel = key === selectedPart ? "selected" : "";
+          return `<div class="part-item ${sel}" data-key="${key}">
+            <span>${key} <span style="color:#666;">(R${p.cell[0]},C${p.cell[1]} z:${p.z})</span></span>
+            <span class="badge ${sheetCanvas ? "ok" : ""}">${sheetCanvas ? "切格" : "佔位"}</span>
+          </div>`;
+        }).join("");
+
+        listEl.querySelectorAll(".part-item").forEach(el => {
+          el.addEventListener("click", () => {
+            selectedPart = el.dataset.key;
+            renderPartList();
+            drawSheetPreview();
+            syncInspector();
+          });
+        });
+      }
+
+      function renderFrameButtons() {
+        const frames = data.animations[currentAnim].frames;
+        const wrap = document.getElementById("frameButtons");
+        wrap.innerHTML = frames.map((_, i) =>
+          `<button class="${i === currentFrame ? "active" : ""}" data-idx="${i}">F${i + 1}</button>`
+        ).join("");
+        wrap.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", () => {
+            playing = false;
+            document.getElementById("playToggle").textContent = "播放";
+            currentFrame = Number(btn.dataset.idx);
+            renderFrameButtons();
+            syncInspector();
+          });
+        });
+        document.getElementById("frameIndicator").textContent = `Frame ${currentFrame + 1}/${frames.length}`;
+        document.getElementById("hudFrame").textContent = `${currentFrame + 1} / ${frames.length}`;
+      }
+
+      function getPivotPx(p) {
+        const baseW = sheetCanvas ? cellW : (p.w || 60);
+        const baseH = sheetCanvas ? cellH : (p.h || 60);
+        const px = p.pivot[0] <= 1 ? p.pivot[0] * baseW : p.pivot[0];
+        const py = p.pivot[1] <= 1 ? p.pivot[1] * baseH : p.pivot[1];
+        return [Math.round(px), Math.round(py)];
+      }
+
+      function syncInspector() {
+        const p = data.parts[selectedPart];
+        const fr = data.animations[currentAnim].frames[currentFrame];
+        const ang = fr.angles[selectedPart] || 0;
+        const [px, py] = getPivotPx(p);
+
+        document.getElementById("selPartName").textContent = selectedPart;
+        document.getElementById("selCellInfo").textContent = `R${p.cell[0]},C${p.cell[1]}`;
+        document.getElementById("angleRange").value = ang;
+        document.getElementById("angleNum").value = ang;
+        document.getElementById("pivotX").max = sheetCanvas ? Math.round(cellW) : 200;
+        document.getElementById("pivotY").max = sheetCanvas ? Math.round(cellH) : 200;
+        document.getElementById("pivotX").value = px;
+        document.getElementById("pivotXNum").value = px;
+        document.getElementById("pivotY").value = py;
+        document.getElementById("pivotYNum").value = py;
+        document.getElementById("offsetX").value = p.offset[0];
+        document.getElementById("offsetXNum").value = p.offset[0];
+        document.getElementById("offsetY").value = p.offset[1];
+        document.getElementById("offsetYNum").value = p.offset[1];
+        document.getElementById("zInput").value = p.z;
+        document.getElementById("zVal").textContent = p.z;
+
+        document.getElementById("torsoY").value = fr.torsoOffset[1];
+        document.getElementById("torsoYVal").textContent = fr.torsoOffset[1];
+        document.getElementById("fpsInput").value = data.fps;
+        document.getElementById("fpsVal").textContent = data.fps;
+        document.getElementById("hudAnim").textContent = currentAnim;
+        document.getElementById("hudPlay").textContent = playing ? "播放中" : "暫停";
+      }
+
+      function bindPair(rangeId, numId, onChange) {
+        const r = document.getElementById(rangeId);
+        const n = document.getElementById(numId);
+        r.addEventListener("input", () => { n.value = r.value; onChange(Number(r.value)); });
+        n.addEventListener("input", () => { r.value = n.value; onChange(Number(n.value)); });
+      }
+
+      bindPair("angleRange", "angleNum", v => {
+        data.animations[currentAnim].frames[currentFrame].angles[selectedPart] = v;
+      });
+      bindPair("pivotX", "pivotXNum", v => {
+        const baseW = sheetCanvas ? cellW : (data.parts[selectedPart].w || 60);
+        data.parts[selectedPart].pivot[0] = Number((v / baseW).toFixed(3));
+      });
+      bindPair("pivotY", "pivotYNum", v => {
+        const baseH = sheetCanvas ? cellH : (data.parts[selectedPart].h || 60);
+        data.parts[selectedPart].pivot[1] = Number((v / baseH).toFixed(3));
+      });
+      bindPair("offsetX", "offsetXNum", v => { data.parts[selectedPart].offset[0] = v; });
+      bindPair("offsetY", "offsetYNum", v => { data.parts[selectedPart].offset[1] = v; });
+
+      document.getElementById("zInput").addEventListener("input", e => {
+        const v = Number(e.target.value);
+        data.parts[selectedPart].z = v;
+        document.getElementById("zVal").textContent = v;
+        renderPartList();
+      });
+      document.getElementById("torsoY").addEventListener("input", e => {
+        const v = Number(e.target.value);
+        data.animations[currentAnim].frames[currentFrame].torsoOffset[1] = v;
+        document.getElementById("torsoYVal").textContent = v;
+      });
+      document.getElementById("fpsInput").addEventListener("input", e => {
+        data.fps = Number(e.target.value);
+        document.getElementById("fpsVal").textContent = data.fps;
+      });
+      document.getElementById("scaleRange").addEventListener("input", e => {
+        viewScale = Number(e.target.value);
+        document.getElementById("scaleVal").textContent = viewScale.toFixed(1) + "x";
+      });
+      document.getElementById("showPivots").addEventListener("change", e => {
+        showPivots = e.target.checked;
+      });
+
+      ["idle", "walk", "run"].forEach(anim => {
+        const id = "anim" + anim[0].toUpperCase() + anim.slice(1);
+        document.getElementById(id).addEventListener("click", () => {
+          currentAnim = anim;
+          currentFrame = 0;
+          playTimer = 0;
+          document.querySelectorAll("#animIdle, #animWalk, #animRun").forEach(b => b.classList.remove("active"));
+          document.getElementById(id).classList.add("active");
+          renderFrameButtons();
+          syncInspector();
+        });
+      });
+
+      document.getElementById("playToggle").addEventListener("click", () => {
+        playing = !playing;
+        document.getElementById("playToggle").textContent = playing ? "暫停" : "播放";
+        document.getElementById("hudPlay").textContent = playing ? "播放中" : "暫停";
+      });
+
+      document.getElementById("addFrameBtn").addEventListener("click", () => {
+        data.animations[currentAnim].frames.push({ torsoOffset: [0, 0], angles: {} });
+        currentFrame = data.animations[currentAnim].frames.length - 1;
+        renderFrameButtons();
+        syncInspector();
+      });
+      document.getElementById("dupFrameBtn").addEventListener("click", () => {
+        const frames = data.animations[currentAnim].frames;
+        const copy = JSON.parse(JSON.stringify(frames[currentFrame]));
+        frames.splice(currentFrame + 1, 0, copy);
+        currentFrame += 1;
+        renderFrameButtons();
+        syncInspector();
+      });
+      document.getElementById("delFrameBtn").addEventListener("click", () => {
+        const frames = data.animations[currentAnim].frames;
+        if (frames.length <= 1) return;
+        frames.splice(currentFrame, 1);
+        currentFrame = Math.min(currentFrame, frames.length - 1);
+        renderFrameButtons();
+        syncInspector();
+      });
+
+      document.getElementById("exportJsonBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${data.character || "character"}_sheet.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.getElementById("importJsonInput").addEventListener("change", e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            data = JSON.parse(reader.result);
+            currentFrame = 0;
+            renderPartList();
+            drawSheetPreview();
+            renderFrameButtons();
+            syncInspector();
+          } catch (err) {
+            alert("JSON 格式有誤：" + err.message);
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function computeWorldTransform(partKey, frame, cache, rootX, rootY) {
+        if (cache[partKey]) return cache[partKey];
+        const p = data.parts[partKey];
+        const angRad = ((frame.angles[partKey] || 0) * Math.PI) / 180;
+        if (!p.parent) {
+          cache[partKey] = {
+            x: rootX + (frame.torsoOffset[0] || 0),
+            y: rootY + (frame.torsoOffset[1] || 0),
+            angle: angRad
+          };
+        } else {
+          const parentT = computeWorldTransform(p.parent, frame, cache, rootX, rootY);
+          const cos = Math.cos(parentT.angle);
+          const sin = Math.sin(parentT.angle);
+          cache[partKey] = {
+            x: parentT.x + p.offset[0] * cos - p.offset[1] * sin,
+            y: parentT.y + p.offset[0] * sin + p.offset[1] * cos,
+            angle: parentT.angle + angRad
+          };
+        }
+        return cache[partKey];
       }
 
       let last = performance.now();
@@ -352,69 +724,85 @@
         const dt = Math.min(0.05, (now - last) / 1000);
         last = now;
 
-        if (state.moving) {
-          const step = state.speed * dt;
-          if (state.dir === 'up') state.y -= step;
-          if (state.dir === 'down') state.y += step;
-          if (state.dir === 'left') state.x -= step;
-          if (state.dir === 'right') state.x += step;
-
-          const pad = state.displayH * 0.5;
-          state.x = Math.max(pad, Math.min(vw - pad, state.x));
-          state.y = Math.max(pad, Math.min(vh - pad, state.y));
-
-          const seq = SEQUENCES[state.dir];
-          state.frameTimer += dt;
-          const interval = 1 / Math.max(0.5, state.fps);
-          if (state.frameTimer >= interval) {
-            state.frameTimer -= interval;
-            state.frameIndex = (state.frameIndex + 1) % seq.length;
+        const frames = data.animations[currentAnim].frames;
+        if (playing && frames.length > 1) {
+          playTimer += dt;
+          const interval = 1 / Math.max(1, data.fps);
+          if (playTimer >= interval) {
+            playTimer -= interval;
+            currentFrame = (currentFrame + 1) % frames.length;
+            renderFrameButtons();
           }
         }
 
-        ctx.fillStyle = '#000';
+        ctx.fillStyle = "#0a0a0a";
         ctx.fillRect(0, 0, vw, vh);
 
-        const picked = pickSprite();
-        if (picked.img) {
-          const ratio = picked.img.naturalWidth / Math.max(1, picked.img.naturalHeight);
-          const drawH = state.displayH;
-          const drawW = drawH * ratio;
-          ctx.drawImage(
-            picked.img,
-            Math.round(state.x - drawW / 2),
-            Math.round(state.y - drawH),
-            Math.round(drawW),
-            Math.round(drawH)
-          );
-        } else {
-          const drawH = state.displayH;
-          const drawW = Math.round(drawH * 0.7);
-          const px = Math.round(state.x - drawW / 2);
-          const py = Math.round(state.y - drawH);
-          ctx.strokeStyle = '#666';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(px, py, drawW, drawH);
-          ctx.fillStyle = '#ccc';
-          ctx.font = '11px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(picked.name, state.x, py + drawH / 2 - 4);
-          ctx.fillStyle = '#888';
-          ctx.fillText(`(${picked.label})`, state.x, py + drawH / 2 + 12);
+        ctx.save();
+        ctx.translate(vw / 2, vh * 0.56);
+        ctx.scale(viewScale, viewScale);
+
+        // Ground baseline
+        ctx.strokeStyle = "#2b2b2b";
+        ctx.lineWidth = 1 / viewScale;
+        ctx.beginPath();
+        ctx.moveTo(-400, 128);
+        ctx.lineTo(400, 128);
+        ctx.stroke();
+
+        const fr = frames[currentFrame];
+        const cache = {};
+        const sortedParts = Object.entries(data.parts).sort((a, b) => a[1].z - b[1].z);
+
+        for (const [key, p] of sortedParts) {
+          const wt = computeWorldTransform(key, fr, cache, 0, 0);
+          ctx.save();
+          ctx.translate(wt.x, wt.y);
+          ctx.rotate(wt.angle);
+
+          if (sheetCanvas) {
+            const [r, c] = p.cell;
+            const sx = c * cellW;
+            const sy = r * cellH;
+            const drawW = 120;
+            const drawH = drawW * (cellH / cellW);
+            const pvX = p.pivot[0] <= 1 ? p.pivot[0] * drawW : (p.pivot[0] / cellW) * drawW;
+            const pvY = p.pivot[1] <= 1 ? p.pivot[1] * drawH : (p.pivot[1] / cellH) * drawH;
+            ctx.drawImage(sheetCanvas, sx, sy, cellW, cellH, -pvX, -pvY, drawW, drawH);
+          } else {
+            const w = p.w || 40;
+            const h = p.h || 40;
+            const pvX = p.pivot[0] <= 1 ? p.pivot[0] * w : p.pivot[0];
+            const pvY = p.pivot[1] <= 1 ? p.pivot[1] * h : p.pivot[1];
+            ctx.fillStyle = p.color || "#555";
+            ctx.globalAlpha = 0.85;
+            ctx.fillRect(-pvX, -pvY, w, h);
+            ctx.globalAlpha = 1;
+            if (showPivots || key === selectedPart) {
+              ctx.strokeStyle = key === selectedPart ? "#ff9c99" : "rgba(255,255,255,0.28)";
+              ctx.lineWidth = key === selectedPart ? 2 : 1;
+              ctx.strokeRect(-pvX, -pvY, w, h);
+            }
+          }
+
+          if (showPivots) {
+            ctx.fillStyle = key === selectedPart ? "#ff3b30" : "#d9534f";
+            ctx.beginPath();
+            ctx.arc(0, 0, key === selectedPart ? 4 : 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
 
-        ctx.fillStyle = '#d9534f';
-        ctx.beginPath();
-        ctx.arc(state.x, state.y, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        document.getElementById('hudDir').textContent = state.dir;
-        document.getElementById('hudState').textContent = picked.label;
-        document.getElementById('hudX').textContent = Math.round(state.x);
-        document.getElementById('hudY').textContent = Math.round(state.y);
-
+        ctx.restore();
         requestAnimationFrame(loop);
       }
+
+      resize();
+      renderPartList();
+      drawSheetPreview();
+      renderFrameButtons();
+      syncInspector();
       requestAnimationFrame(loop);
     })();
   </script>
