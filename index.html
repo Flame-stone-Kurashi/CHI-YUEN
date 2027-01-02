@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>始源 v7.2 — 4向步行測試（全向 idle→a→idle→b）</title>
+  <title>始源 v7.3 — 4向步行測試（全向 a→b）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -121,7 +121,7 @@
 
   <details class="panel" open>
     <summary>
-      <span>始源 v7.2 參數與載入狀態</span>
+      <span>始源 v7.3 參數與載入狀態</span>
       <span style="color:#999;font-size:11px;">[收合/展開]</span>
     </summary>
     <div class="panel-body">
@@ -142,7 +142,7 @@
       </div>
       <div class="status-grid" id="statusGrid"></div>
       <div style="font-size:11px;color:#888;">
-        * 全向（上／下／左／右）：統一採用 idle → a → idle → b 四格循環。
+        * 全向（上／下／左／右）：統一採用 a → b 兩格循環。
       </div>
     </div>
   </details>
@@ -175,10 +175,10 @@
       };
 
       const SEQUENCES = {
-        down:  ['idle', 'walkA', 'idle', 'walkB'],
-        up:    ['idle', 'walkA', 'idle', 'walkB'],
-        left:  ['idle', 'walkA', 'idle', 'walkB'],
-        right: ['idle', 'walkA', 'idle', 'walkB']
+        down:  ['walkA', 'walkB'],
+        up:    ['walkA', 'walkB'],
+        left:  ['walkA', 'walkB'],
+        right: ['walkA', 'walkB']
       };
 
       const images = {};
