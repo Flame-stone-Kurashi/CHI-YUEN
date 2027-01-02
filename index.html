@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>始源 側面骨架拼裝器 v2.0 (單張 4x3 Sprite Sheet 直讀版)</title>
+  <title>始源 側面骨架拼裝器 v2.1 (修正格位＋1000801443 基準版)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -153,6 +153,7 @@
       width: 100%;
       height: 100%;
       display: block;
+      touch-action: none;
     }
     .sheet-preview-wrap {
       position: relative;
@@ -197,8 +198,8 @@
 <body>
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h1>始源 側面骨架拼裝器 v2.0</h1>
-      <p>單張 4×3 Sprite Sheet 直讀 · 免切 12 張 PNG</p>
+      <h1>始源 側面骨架拼裝器 v2.1</h1>
+      <p>修正 4×3 格位 · 1000801443 基準 · 可拖曳 Pivot</p>
     </div>
 
     <div class="sidebar-scroll">
@@ -213,6 +214,7 @@
             <span style="background:#c94a46;border:1px solid #e06b67;color:#fff;font-weight:600;border-radius:6px;padding:5px 9px;font-size:11px;">選擇 4×3 PNG</span>
           </label>
           <button id="clearSheetBtn">用回佔位色塊</button>
+          <button id="resetBaselineBtn">重置基準</button>
         </div>
         <div class="row">
           <label><input type="checkbox" id="autoRemoveWhite" /> 自動去純白底 (RGB &gt; 245)</label>
@@ -311,7 +313,7 @@
           <span>5. 匯出／匯入 JSON</span>
         </div>
         <div class="btn-row">
-          <button id="exportJsonBtn" class="primary">匯出 shiyuan_sheet.json</button>
+          <button id="exportJsonBtn" class="primary">匯出 shiyuan_sheet_v2.1.json</button>
           <label style="display:inline-flex;align-items:center;cursor:pointer;">
             <input id="importJsonInput" type="file" accept=".json" style="display:none;" />
             <span style="background:#282828;border:1px solid #444;border-radius:6px;padding:5px 9px;font-size:11px;">匯入 JSON</span>
@@ -324,11 +326,11 @@
   <main class="stage-wrap">
     <canvas id="stage"></canvas>
     <div class="hud">
-      <div>模式：4×3 Sprite Sheet · 動作：<span id="hudAnim">idle</span></div>
-      <div>狀態：<span id="hudPlay">暫停</span> · 格數：<span id="hudFrame">1 / 2</span></div>
+      <div>v2.1 · 動作：<span id="hudAnim">idle</span> · 狀態：<span id="hudPlay">暫停</span></div>
+      <div>格數：<span id="hudFrame">1 / 2</span> · 拖曳畫布可調整選中部件掛載位</div>
     </div>
     <div class="hint">
-      量產流程：將新角色嘅 4×3 拆件 PNG 經「選擇 4×3 PNG」讀入 → 自動按網格切出 12 個部件套用骨架 → 滿意後匯出 JSON。
+      已修正 4×3 格位（arm_front_lower↔arm_back_lower、leg_front_lower↔leg_back_lower）；在畫布拖曳可直接微調選中部件的掛載 X/Y。
     </div>
   </main>
 
@@ -336,43 +338,44 @@
     (() => {
       const DEFAULT_DATA = {
         character: "shiyuan",
+        version: "2.1",
         facing: "right",
         sheet: { cols: 4, rows: 3, file: "shiyuan_sheet_4x3.png" },
         fps: 6,
         parts: {
-          leg_back_upper:  { cell: [2, 0], parent: "torso",           pivot: [0.5, 0.25], offset: [-4, 26],  z: 1, w: 42, h: 56, color: "#4a3f35" },
-          leg_back_lower:  { cell: [2, 3], parent: "leg_back_upper",  pivot: [0.5, 0.18], offset: [0, 42],   z: 1, w: 38, h: 62, color: "#6b5d4d" },
-          arm_back_upper:  { cell: [1, 0], parent: "torso",           pivot: [0.35, 0.4], offset: [-8, -24], z: 2, w: 48, h: 32, color: "#9e8e7a" },
-          arm_back_lower:  { cell: [1, 3], parent: "arm_back_upper",  pivot: [0.22, 0.5], offset: [32, 0],   z: 2, w: 48, h: 28, color: "#d6a481" },
+          leg_back_upper:  { cell: [2, 0], parent: "torso",           pivot: [0.5, 0.15], offset: [-4, 34],  z: 1, w: 42, h: 56, color: "#4a3f35" },
+          leg_back_lower:  { cell: [2, 1], parent: "leg_back_upper",  pivot: [0.5, 0.12], offset: [0, 44],   z: 1, w: 38, h: 62, color: "#6b5d4d" },
+          arm_back_upper:  { cell: [1, 0], parent: "torso",           pivot: [0.25, 0.5], offset: [-6, -18], z: 2, w: 48, h: 32, color: "#9e8e7a" },
+          arm_back_lower:  { cell: [1, 1], parent: "arm_back_upper",  pivot: [0.15, 0.5], offset: [36, 0],   z: 2, w: 48, h: 28, color: "#d6a481" },
           torso:           { cell: [0, 1], parent: null,              pivot: [0.5, 0.5],  offset: [0, 0],    z: 3, w: 68, h: 88, color: "#b5a48e" },
-          leg_front_upper: { cell: [2, 2], parent: "torso",           pivot: [0.5, 0.25], offset: [4, 26],   z: 4, w: 42, h: 56, color: "#5c4d40" },
-          leg_front_lower: { cell: [2, 1], parent: "leg_front_upper", pivot: [0.5, 0.18], offset: [0, 42],   z: 4, w: 38, h: 62, color: "#80705e" },
-          head:            { cell: [0, 0], parent: "torso",           pivot: [0.52, 0.82],offset: [2, -38],  z: 5, w: 72, h: 74, color: "#e5b899" },
-          patch_left:      { cell: [0, 2], parent: "torso",           pivot: [0.5, 0.5],  offset: [-6, -28], z: 6, w: 30, h: 22, color: "#9e4242", lockSide: "left" },
-          arm_front_upper: { cell: [1, 2], parent: "torso",           pivot: [0.35, 0.4], offset: [6, -24],  z: 7, w: 48, h: 32, color: "#c2b09a" },
-          arm_front_lower: { cell: [1, 1], parent: "arm_front_upper", pivot: [0.22, 0.5], offset: [32, 0],   z: 7, w: 48, h: 28, color: "#f0bfa0" },
-          axe:             { cell: [0, 3], parent: "arm_front_lower", pivot: [0.3, 0.72], offset: [30, 2],   z: 8, w: 54, h: 78, color: "#78848c", lockHand: "left" }
+          leg_front_upper: { cell: [2, 2], parent: "torso",           pivot: [0.5, 0.15], offset: [4, 34],   z: 4, w: 42, h: 56, color: "#5c4d40" },
+          leg_front_lower: { cell: [2, 3], parent: "leg_front_upper", pivot: [0.5, 0.12], offset: [0, 44],   z: 4, w: 38, h: 62, color: "#80705e" },
+          head:            { cell: [0, 0], parent: "torso",           pivot: [0.55, 0.88],offset: [4, -40],  z: 5, w: 72, h: 74, color: "#e5b899" },
+          patch_left:      { cell: [0, 2], parent: "torso",           pivot: [0.5, 0.5],  offset: [-8, -26], z: 6, w: 30, h: 22, color: "#9e4242", lockSide: "left" },
+          arm_front_upper: { cell: [1, 2], parent: "torso",           pivot: [0.25, 0.5], offset: [4, -18],  z: 7, w: 48, h: 32, color: "#c2b09a" },
+          arm_front_lower: { cell: [1, 3], parent: "arm_front_upper", pivot: [0.15, 0.5], offset: [36, 0],   z: 7, w: 48, h: 28, color: "#f0bfa0" },
+          axe:             { cell: [0, 3], parent: "arm_front_lower", pivot: [0.25, 0.78],offset: [32, 4],   z: 8, w: 54, h: 78, color: "#78848c", lockHand: "left" }
         },
         animations: {
           idle: {
             loop: true,
             frames: [
-              { torsoOffset: [0, 0],  angles: { head: 0, arm_front_upper: 75, arm_back_upper: 82, axe: -30 } },
-              { torsoOffset: [0, -3], angles: { head: 2, arm_front_upper: 78, arm_back_upper: 80, axe: -26 } }
+              { torsoOffset: [0, 0],  angles: { head: 0, arm_front_upper: 0, arm_back_upper: 0, axe: 0 } },
+              { torsoOffset: [0, -2], angles: { head: 1, arm_front_upper: 2, arm_back_upper: -2, axe: 2 } }
             ]
           },
           walk: {
             loop: true,
             frames: [
-              { torsoOffset: [0, -2], angles: { leg_front_upper: -22, leg_front_lower: 10, leg_back_upper: 20, leg_back_lower: 14, arm_front_upper: 62, arm_back_upper: 105, axe: -28 } },
-              { torsoOffset: [0, 1],  angles: { leg_front_upper: 8,   leg_front_lower: 10, leg_back_upper: -10, leg_back_lower: 8, arm_front_upper: 92, arm_back_upper: 65,  axe: -20 } }
+              { torsoOffset: [0, -2], angles: { leg_front_upper: -18, leg_front_lower: 8,  leg_back_upper: 18,  leg_back_lower: 10, arm_front_upper: 12,  arm_back_upper: -12, axe: -4 } },
+              { torsoOffset: [0, 1],  angles: { leg_front_upper: 8,   leg_front_lower: 10, leg_back_upper: -8,  leg_back_lower: 8,  arm_front_upper: -10, arm_back_upper: 10,  axe: 4 } }
             ]
           },
           run: {
             loop: true,
             frames: [
-              { torsoOffset: [0, -5], angles: { torso: 8, leg_front_upper: -40, leg_front_lower: 26, leg_back_upper: 34, leg_back_lower: 24, arm_front_upper: 48, arm_front_lower: -35, arm_back_upper: 120, axe: -36 } },
-              { torsoOffset: [0, 2],  angles: { torso: 6, leg_front_upper: 14,  leg_front_lower: 18, leg_back_upper: -20, leg_back_lower: 30, arm_front_upper: 105, arm_front_lower: -28, arm_back_upper: 55, axe: -18 } }
+              { torsoOffset: [0, -4], angles: { torso: 6, leg_front_upper: -32, leg_front_lower: 20, leg_back_upper: 28,  leg_back_lower: 18, arm_front_upper: 22,  arm_back_upper: -24, axe: -10 } },
+              { torsoOffset: [0, 2],  angles: { torso: 5, leg_front_upper: 12,  leg_front_lower: 14, leg_back_upper: -16, leg_back_lower: 24, arm_front_upper: -16, arm_back_upper: 18,  axe: 6 } }
             ]
           }
         }
@@ -394,6 +397,33 @@
       const preview = document.getElementById("sheetPreview");
       const pctx = preview.getContext("2d");
       let vw = 0, vh = 0;
+
+      // Dragging support for quick offset adjustment on canvas
+      let isDragging = false;
+      let dragStartX = 0, dragStartY = 0;
+      let startOffsetX = 0, startOffsetY = 0;
+
+      stage.addEventListener("pointerdown", e => {
+        if (selectedPart === "torso") return;
+        isDragging = true;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        startOffsetX = data.parts[selectedPart].offset[0];
+        startOffsetY = data.parts[selectedPart].offset[1];
+        stage.setPointerCapture(e.pointerId);
+      });
+      stage.addEventListener("pointermove", e => {
+        if (!isDragging) return;
+        const dx = (e.clientX - dragStartX) / viewScale;
+        const dy = (e.clientY - dragStartY) / viewScale;
+        data.parts[selectedPart].offset[0] = Math.round(startOffsetX + dx);
+        data.parts[selectedPart].offset[1] = Math.round(startOffsetY + dy);
+        syncInspector();
+      });
+      stage.addEventListener("pointerup", e => {
+        isDragging = false;
+        if (stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId);
+      });
 
       function resize() {
         const dpr = window.devicePixelRatio || 1;
@@ -501,6 +531,15 @@
         document.getElementById("sheetStatus").textContent = "佔位";
         document.getElementById("sheetStatus").className = "badge miss";
         drawSheetPreview();
+      });
+
+      document.getElementById("resetBaselineBtn").addEventListener("click", () => {
+        data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        currentFrame = 0;
+        renderPartList();
+        drawSheetPreview();
+        renderFrameButtons();
+        syncInspector();
       });
 
       function renderPartList() {
@@ -672,7 +711,7 @@
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `${data.character || "character"}_sheet.json`;
+        a.download = `${data.character || "character"}_sheet_v2.1.json`;
         a.click();
         URL.revokeObjectURL(a.href);
       });
